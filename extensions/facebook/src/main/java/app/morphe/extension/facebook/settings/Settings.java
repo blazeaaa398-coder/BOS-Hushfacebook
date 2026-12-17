@@ -3672,12 +3672,12 @@ public class Settings extends BaseSettings {
     /**
      * A Java crash that ends the app also goes to Download/Hushfacebook as a text file
      * ({@link CrashFile}), so it can be sent with a bug report when Facebook won't open. The
-     * settings entry's own switch, so every build has it ({@link PatchFamily#ENTRY_SWITCHES}). On
-     * by default: the file holds only what the diagnostic report's crash section shows, redacted
-     * the same way. Like the other switches it answers off while Hushfacebook is paused.
+     * settings entry's own switch, so every build has it ({@link PatchFamily#ENTRY_SWITCHES}). Off
+     * by default in this fork: no crash file is written to Downloads unless the user turns the
+     * switch on. Like the other switches it answers off while Hushfacebook is paused.
      */
     public static final BooleanSetting SAVE_CRASH_FILE =
-            new BooleanSetting("hushfacebook_save_crash_file", TRUE);
+            new BooleanSetting("hushfacebook_save_crash_file", FALSE);
 
     /**
      * A few seconds after you leave Facebook, its tasks leave the recent apps and its processes end
