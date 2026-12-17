@@ -79,8 +79,10 @@ public class CrashFileTest {
         BaseSettings.DEBUG_LOG_FILTERS.save("all");
         LogBufferManager.clearLogBuffer();
         JavaCrashReport.resetForTests();
-        // Loads Facebook's settings, which hand the crash file its switch, as a start does.
+        // Loads Facebook's settings, which hand the crash file its switch, as a start does. The
+        // switch starts off in this fork, so the tests that file a crash turn it on themselves.
         Settings.SAVE_CRASH_FILE.resetToDefault();
+        Settings.SAVE_CRASH_FILE.save(true);
         downloads = Robolectric.setupContentProvider(Downloads.class, MediaStore.AUTHORITY);
         ShadowContentResolver resolver = Shadows.shadowOf(context.getContentResolver());
         for (long id = 1; id <= 10; id++) {
@@ -103,8 +105,16 @@ public class CrashFileTest {
     }
 
     @Test
+    public void theSwitchStartsOffAndWritesNoFile() {
+        Settings.SAVE_CRASH_FILE.resetToDefault();
+        assertFalse("the switch doesn't start off", Settings.SAVE_CRASH_FILE.get());
+        JavaCrashReport.save(Thread.currentThread(), new IllegalStateException("with the default"));
+        assertTrue("a file was written with the switch at its default", downloads.ids().isEmpty());
+    }
+
+    @Test
     public void aCrashGoesToDownloadsWithTheReportsRedactedText() throws Exception {
-        assertTrue("the switch doesn't start on", Settings.SAVE_CRASH_FILE.get());
+        assertTrue("the switch wasn't turned on for the test", Settings.SAVE_CRASH_FILE.get());
         Throwable crash = new IllegalStateException("outer, see https://example.com/private?id=12345",
                 new NullPointerException("inner cause"));
         JavaCrashReport.save(Thread.currentThread(), crash);
