@@ -56,7 +56,7 @@ public class TypingIndicatorTest {
 
     @Test
     public void bothSwitchesStartOffAndOnHoldTypingBack() {
-        assertTrue("the chat switch starts on", Settings.HIDE_CHAT_TYPING.defaultValue);
+        assertFalse("the chat switch starts off", Settings.HIDE_CHAT_TYPING.defaultValue);
         assertFalse("the comment switch starts off", Settings.HIDE_COMMENT_TYPING.defaultValue);
         assertFalse("Mailbox hears not typing", TypingIndicator.chatTyping(true));
         assertFalse("not typing stays so", TypingIndicator.chatTyping(false));

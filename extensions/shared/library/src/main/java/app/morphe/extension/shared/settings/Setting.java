@@ -290,19 +290,7 @@ public abstract class Setting<T> {
                     + " error: Duplicate Setting key found: " + key);
         }
 
-        // Fail-open: settings are built in static initializers on the launch path.
-        // A stored value that cannot be read (wrong type, unreadable prefs, a
-        // linkage failure in a subclass) must leave the default, not poison the
-        // declaring class and crash every start.
-        try {
-            load();
-        } catch (Throwable failure) {
-            this.value = this.defaultValue;
-            try {
-                Logger.printException(() -> "Setting " + key + " could not be read, using its default", failure);
-            } catch (Throwable ignored) {
-            }
-        }
+        load();
     }
 
     /**

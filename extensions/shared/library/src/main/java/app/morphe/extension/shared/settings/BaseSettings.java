@@ -77,15 +77,11 @@ public class BaseSettings {
                 FIRST_TIME_APP_LAUNCHED, EXPERIMENTAL_APP_CONFIRMED, PAUSED, SAFE_MODE,
                 SETTINGS_LANGUAGE);
 
-        // Fail-open: a throw here poisons this class for the whole process, and
-        // every later settings/logger touch would throw into Facebook's startup.
-        try {
-            final long now = System.currentTimeMillis();
-            if (FIRST_TIME_APP_LAUNCHED.savedValue() < 0) {
-                Logger.printInfo(() -> "First launch of installation with no prior app data");
-                FIRST_TIME_APP_LAUNCHED.save(now);
-            }
-        } catch (Throwable ignored) {
+        final long now = System.currentTimeMillis();
+
+        if (FIRST_TIME_APP_LAUNCHED.savedValue() < 0) {
+            Logger.printInfo(() -> "First launch of installation with no prior app data");
+            FIRST_TIME_APP_LAUNCHED.save(now);
         }
     }
 }

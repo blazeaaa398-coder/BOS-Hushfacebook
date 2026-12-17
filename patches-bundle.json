@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-17T22:30:00",
-  "description": "BOS fork v0.28.2: fail-open launch fixes - Utils.setContext/pause/settings entry and lifecycle callbacks can no longer throw into Facebook startup; failures latch features off / pause to stock. Privacy defaults from v0.28.1 unchanged (coexist/signature-trust opt-in).",
-  "download_url": "https://github.com/blazeaaa398-coder/BOS-Hushfacebook/releases/download/v0.28.2/patches-0.28.2.mpp",
+  "created_at": "2026-12-17T23:20:00",
+  "description": "BOS fork v0.28.3: Facebook restored to upstream HushFacebook code and defaults (fail-open and privacy-default changes removed; Install beside Meta's apps and Restore screens on re-signed builds back to upstream default-on). Kept only anti-tracker in-app defaults on (hold analytics uploads, hold camera-roll processing, hold motion sensors, don't send reel watch history, don't save search history) and Save crash file off. No Liquid Glass.",
+  "download_url": "https://github.com/blazeaaa398-coder/BOS-Hushfacebook/releases/download/v0.28.3/patches-0.28.3.mpp",
   "signature_download_url": "",
-  "version": "0.28.2"
+  "version": "0.28.3"
 }

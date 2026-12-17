@@ -51,7 +51,7 @@ public class ReadReceiptsTest {
 
     @Test
     public void theSwitchStartsOffAndOnHoldsReadsBack() {
-        assertTrue("the switch starts on", Settings.HIDE_READ_RECEIPTS.defaultValue);
+        assertFalse("the switch starts off", Settings.HIDE_READ_RECEIPTS.defaultValue);
         assertTrue(ReadReceipts.holdsChatRead());
         assertTrue(ReadReceipts.holdsChatRead());
         String line = statusLine();

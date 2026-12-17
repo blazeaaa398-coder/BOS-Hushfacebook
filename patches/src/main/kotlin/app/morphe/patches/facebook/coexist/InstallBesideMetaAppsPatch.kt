@@ -45,7 +45,7 @@ val installBesideMetaAppsPatch = patch(
     description = "Lets the official Messenger, Facebook Lite, Business Suite and Workplace install next to your " +
         "patched Facebook. Without it, Android refuses them because they share two permissions with Facebook. " +
         "Root Mount installs don't need it. Works as soon as you patch it in, with no switch.",
-    default = false, // BOS privacy: coexist/signature-trust opt-in only
+    default = true,
 ) {
     category("Fixes")
     dependsOn(settingsPatch)

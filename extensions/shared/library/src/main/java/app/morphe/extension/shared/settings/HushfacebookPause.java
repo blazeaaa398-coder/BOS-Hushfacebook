@@ -106,34 +106,8 @@ public final class HushfacebookPause {
     private HushfacebookPause() {
     }
 
-    /**
-     * Fail-open latch (BOS): pause this process, so every setting answers its stock
-     * value. Used when the pause/safe-mode decision itself cannot run; never throws.
-     */
-    public static void pauseFailOpen() {
-        try {
-            Setting.setPausedForProcess(true);
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /** Runs at the first context of every process. Later calls do nothing. Never throws. */
+    /** Runs at the first context of every process. Later calls do nothing. */
     public static void onProcessStart(Context context) {
-        try {
-            onProcessStartGuarded(context);
-        } catch (Throwable failure) {
-            // The safety net must never be what stops Facebook from starting: any
-            // failure deciding the pause (including linkage/native Errors, which
-            // the inner RuntimeException guards do not catch) pauses the process.
-            pauseFailOpen();
-            try {
-                Logger.printException(() -> "Hushfacebook pause: could not decide, pausing this start", failure);
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
-    private static void onProcessStartGuarded(Context context) {
         if (context == null || !STARTED.compareAndSet(false, true)) return;
         startElapsed = SystemClock.elapsedRealtime();
         Context application = context.getApplicationContext();

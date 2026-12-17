@@ -1746,24 +1746,24 @@ public class Settings extends BaseSettings {
      * ({@link app.morphe.extension.facebook.chats.TypingIndicator}). Both start off.
      */
     public static final BooleanSetting HIDE_CHAT_TYPING =
-            new BooleanSetting("hushfacebook_hide_chat_typing", TRUE);
+            new BooleanSetting("hushfacebook_hide_chat_typing", FALSE);
 
     public static final BooleanSetting HIDE_COMMENT_TYPING =
-            new BooleanSetting("hushfacebook_hide_comment_typing", TRUE);
+            new BooleanSetting("hushfacebook_hide_comment_typing", FALSE);
 
     /**
      * The sender sees that you've read a chat that opens inside Facebook
      * ({@link app.morphe.extension.facebook.chats.ReadReceipts}). Starts off.
      */
     public static final BooleanSetting HIDE_READ_RECEIPTS =
-            new BooleanSetting("hushfacebook_hide_read_receipts", TRUE);
+            new BooleanSetting("hushfacebook_hide_read_receipts", FALSE);
 
     /**
      * Your friends stop seeing you as active while you still see who's active
      * ({@link app.morphe.extension.facebook.chats.AppearOffline}, #452). Starts off.
      */
     public static final BooleanSetting APPEAR_OFFLINE =
-            new BooleanSetting("hushfacebook_appear_offline", TRUE);
+            new BooleanSetting("hushfacebook_appear_offline", FALSE);
 
     /**
      * Photos and videos sent from a chat that opens inside Facebook go out as the originals
@@ -2061,7 +2061,7 @@ public class Settings extends BaseSettings {
      * shows on the next comment sheet or post drawn.
      */
     public static final BooleanSetting HIDE_META_AI_SUMMARIES =
-            new BooleanSetting("hushfacebook_hide_meta_ai_summaries", TRUE);
+            new BooleanSetting("hushfacebook_hide_meta_ai_summaries", FALSE);
 
     /**
      * A long press on Like doesn't open the reaction picker, so a tap that likes is all Like does
@@ -4878,7 +4878,7 @@ public class Settings extends BaseSettings {
      * change shows on the posts, comments and reels drawn after it.
      */
     public static final BooleanSetting TURN_OFF_AUTO_TRANSLATION =
-            new BooleanSetting("hushfacebook_turn_off_auto_translation", TRUE);
+            new BooleanSetting("hushfacebook_turn_off_auto_translation", FALSE);
 
     /**
      * Posts in another language show without Facebook's See translation link under them, through the
