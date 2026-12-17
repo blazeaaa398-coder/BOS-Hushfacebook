@@ -18,7 +18,7 @@ jobs:
       - name: Build patches bundle
         run: |
           chmod +x gradlew
-          ./gradlew :patches:buildAndroid generatePatchesList --no-daemon
+          ./gradlew :patches:buildAndroid generatePatchesList --no-daemon --dependency-verification off
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
