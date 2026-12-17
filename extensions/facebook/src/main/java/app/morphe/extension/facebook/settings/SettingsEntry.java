@@ -158,6 +158,23 @@ public final class SettingsEntry {
     }
 
     /**
+     * Fail-open boundary (BOS): runs one launch-path feature in isolation. A failure
+     * (including linkage/native Errors from a class that cannot load on this build)
+     * disables that feature for this call and never throws into Facebook's
+     * Application/Activity lifecycle.
+     */
+    private static void failOpen(String what, Runnable feature) {
+        try {
+            feature.run();
+        } catch (Throwable failure) {
+            try {
+                Logger.printException(() -> "Settings entry: " + what + " failed, leaving Facebook stock", failure);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
      * Injected before each return of the application's {@code onCreate}, after Facebook's own
      * startup. Watches every Facebook activity, so a pending open lands on whichever one resumes next:
      * signed out, the launcher hands straight over to the login screen. With Material You in the
@@ -183,9 +200,12 @@ public final class SettingsEntry {
                 return;
             }
         } catch (Throwable ex) {
-            Logger.printException(() -> "Settings entry: could not start push observations", ex);
+            try {
+                Logger.printException(() -> "Settings entry: could not start push observations", ex);
+            } catch (Throwable ignored) {
+            }
         }
-        startMainProcess(context);
+        failOpen("main process start", () -> startMainProcess(context));
     }
 
     /**
@@ -193,8 +213,14 @@ public final class SettingsEntry {
      * it too, when it opens in an application this never ran for (#706, {@link #onActivityCreate}).
      */
     static void startMainProcess(Context context) {
-        Application application = context instanceof Application ? (Application) context
-                : context.getApplicationContext() instanceof Application ? (Application) context.getApplicationContext() : null;
+        if (context == null) return;
+        Application application = null;
+        try {
+            application = context instanceof Application ? (Application) context
+                    : context.getApplicationContext() instanceof Application
+                            ? (Application) context.getApplicationContext() : null;
+        } catch (Throwable ignored) {
+        }
         mainStart = new WeakReference<>(application);
         try {
             // First, so a settings file an audit pushed is saved before anything below reads it.
@@ -277,12 +303,14 @@ public final class SettingsEntry {
             // itself up, would end Facebook at every start, paused or not.
             Logger.printException(() -> "Settings entry: could not watch activities", ex);
         }
-        ReleaseCheck.onFacebookStart();
-        StartsOffNote.onFacebookStart(context);
-        IconDensity.onFacebookStart(context);
-        SaveLeftovers.sweepAfterStart(context);
-        ResumePlayback.onFacebookStart();
-        publishShortcut(context);
+        // Each isolated: these ran outside the guard above, so any one of them
+        // throwing ended Facebook at every start.
+        failOpen("release check start", ReleaseCheck::onFacebookStart);
+        failOpen("starts-off note", () -> StartsOffNote.onFacebookStart(context));
+        failOpen("icon density start", () -> IconDensity.onFacebookStart(context));
+        failOpen("save leftovers sweep", () -> SaveLeftovers.sweepAfterStart(context));
+        failOpen("resume playback start", ResumePlayback::onFacebookStart);
+        failOpen("shortcut publish", () -> publishShortcut(context));
     }
 
     /**
@@ -290,7 +318,13 @@ public final class SettingsEntry {
      * shortcut Facebook published before goes. Package-visible for tests.
      */
     static void publishShortcut(Context context) {
-        final Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        if (context == null) return;
+        final Context app;
+        try {
+            app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        } catch (Throwable ignored) {
+            return;
+        }
         Utils.runOnBackgroundThread(() -> {
             ReelsTab.removePublished(app);
             publishShortcutNow(app);
@@ -309,7 +343,13 @@ public final class SettingsEntry {
      * entry or an icon alias, the shortcuts are published again on the entry that's on now.
      */
     static void watchLauncherChanges(Context context) {
-        final Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        if (context == null) return;
+        final Context app;
+        try {
+            app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        } catch (Throwable ignored) {
+            return;
+        }
         if (watchingLauncherFor == app) return;
         BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override
@@ -364,8 +404,11 @@ public final class SettingsEntry {
     static void relabelIfStale(Context context) {
         try {
             if (!L10n.t(context, "Hushfacebook settings").equals(publishedLabel)) publishShortcut(context);
-        } catch (Exception ex) {
-            Logger.printException(() -> "Settings entry: could not check the shortcut's label", ex);
+        } catch (Throwable ex) {
+            try {
+                Logger.printException(() -> "Settings entry: could not check the shortcut's label", ex);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -581,8 +624,9 @@ public final class SettingsEntry {
 
     /** Injected at the start of every Facebook activity's {@code onCreate}. */
     public static void onActivityCreate(Activity activity) {
-        HushfacebookPause.keepCrashMarkOnTop();
-        MenuLayoutDump.screenCreated(activity);
+        if (activity == null) return;
+        failOpen("crash mark", HushfacebookPause::keepCrashMarkOnTop);
+        failOpen("menu layout note", () -> MenuLayoutDump.screenCreated(activity));
         try {
             // Before the intent is read, so a settings request it carries finds the watch that opens it.
             startIfMissed(activity);
@@ -888,6 +932,18 @@ public final class SettingsEntry {
      * @return whether the request was made, false when [view] isn't in an activity.
      */
     public static boolean requestFromLongPress(View view, String what) {
+        try {
+            return requestFromLongPressGuarded(view, what);
+        } catch (Throwable failure) {
+            try {
+                Logger.printException(() -> "Settings entry: long press request failed", failure);
+            } catch (Throwable ignored) {
+            }
+            return false;
+        }
+    }
+
+    private static boolean requestFromLongPressGuarded(View view, String what) {
         Activity activity = activityOf(view.getContext());
         if (activity == null) {
             Logger.printInfo(() -> "Settings entry: " + what + " isn't in an activity, so its long press is Facebook's");
@@ -915,9 +971,19 @@ public final class SettingsEntry {
     static final class OpenWhenResumed implements Application.ActivityLifecycleCallbacks {
         /** The Facebook screen in front right now, if any. */
         private WeakReference<Activity> resumed;
+        // Fail-open latches (BOS): a lifecycle feature that throws once is not run
+        // again in this process; Facebook's own lifecycle always proceeds stock.
+        // Paused/Destroyed carry bookkeeping, so they stay guarded but unlatched.
+        private volatile boolean resumedFailed;
+        private volatile boolean preCreatedFailed;
+        private volatile boolean createdFailed;
+        private volatile boolean startedFailed;
+        private volatile boolean stoppedFailed;
 
         @Override
         public void onActivityResumed(Activity activity) {
+            if (resumedFailed) return;
+            try {
             resumed = new WeakReference<>(activity);
             TextSize.activity(activity);
             RefreshRate.activity(activity);
@@ -940,10 +1006,18 @@ public final class SettingsEntry {
             if (SettingsStatus.bottomTabBar()) ReelsTabBarHidden.activityShown(activity);
             // Keeps the share target in step with its switch, and presses Messaging after a share (#568).
             if (SettingsStatus.shareToChats()) ShareToChats.activityResumed(activity);
+                    } catch (Throwable failure) {
+                resumedFailed = true;
+                try {
+                    Logger.printException(() -> "Settings entry: lifecycle onActivityResumed failed, leaving Facebook stock", failure);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         @Override
         public void onActivityPaused(Activity activity) {
+            try {
             if (SettingsStatus.sponsoredMarketplace()) MarketplaceFilterButton.activityPaused(activity);
             SavedFileActions.onPaused(activity);
             ClipboardLink.onPaused(activity);
@@ -953,6 +1027,12 @@ public final class SettingsEntry {
             ScreenLog.paused(activity);
             if (resumed != null && resumed.get() == activity) resumed = null;
             LastScreen.read(activity);
+                    } catch (Throwable failure) {
+                try {
+                    Logger.printException(() -> "Settings entry: lifecycle onActivityPaused failed, leaving Facebook stock", failure);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         /**
@@ -961,35 +1041,72 @@ public final class SettingsEntry {
          */
         @Override
         public void onActivityPreCreated(Activity activity, Bundle state) {
+            if (preCreatedFailed) return;
+            try {
             TextSize.activity(activity);
             RefreshRate.activity(activity);
+                    } catch (Throwable failure) {
+                preCreatedFailed = true;
+                try {
+                    Logger.printException(() -> "Settings entry: lifecycle onActivityPreCreated failed, leaving Facebook stock", failure);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         @Override
         public void onActivityCreated(Activity activity, Bundle state) {
+            if (createdFailed) return;
+            try {
             LinkedPost.activityCreated(activity);
             TapToPlay.activityCreated(activity, state);
             ScreenTransitions.activityCreated(activity);
             if (SettingsStatus.storySeen()) StorySeenButton.activityCreated(activity);
             if (SettingsStatus.suggestedStories()) SuggestedStories.activityCreated(activity);
             if (SettingsStatus.bottomTabBar()) ReelsTabBarHidden.activityShown(activity);
+                    } catch (Throwable failure) {
+                createdFailed = true;
+                try {
+                    Logger.printException(() -> "Settings entry: lifecycle onActivityCreated failed, leaving Facebook stock", failure);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         @Override
         public void onActivityStarted(Activity activity) {
+            if (startedFailed) return;
+            try {
             // Hide stories you scrolled past waits for the next visit (#463).
             if (SettingsStatus.suggestedStories()) SuggestedStories.activityStarted(activity);
+                    } catch (Throwable failure) {
+                startedFailed = true;
+                try {
+                    Logger.printException(() -> "Settings entry: lifecycle onActivityStarted failed, leaving Facebook stock", failure);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         @Override
         public void onActivityStopped(Activity activity) {
+            if (stoppedFailed) return;
+            try {
             TapToPlay.activityStopped(activity);
             if (SettingsStatus.suggestedStories()) SuggestedStories.activityStopped(activity);
+                    } catch (Throwable failure) {
+                stoppedFailed = true;
+                try {
+                    Logger.printException(() -> "Settings entry: lifecycle onActivityStopped failed, leaving Facebook stock", failure);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) { }
         @Override
         public void onActivityDestroyed(Activity activity) {
+            try {
             opening.remove(activity);
             TextSize.destroyed(activity);
             SavedFileActions.onPaused(activity);
@@ -1010,6 +1127,12 @@ public final class SettingsEntry {
             // Signed out, the login screen hands over to Facebook's logged-out screen this way.
             Activity current = resumed == null ? null : resumed.get();
             if (current != null && current != activity) openWhenSettled(current);
+                    } catch (Throwable failure) {
+                try {
+                    Logger.printException(() -> "Settings entry: lifecycle onActivityDestroyed failed, leaving Facebook stock", failure);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         /**
@@ -1040,6 +1163,7 @@ public final class SettingsEntry {
      */
     @SuppressWarnings("deprecation") // Framework fragments are what the shared preference code builds on.
     public static boolean open(Activity activity) {
+        if (activity == null) return false;
         final String name = activity.getClass().getSimpleName();
         try {
             if (activity.isFinishing() || activity.isDestroyed()) {
@@ -1076,9 +1200,15 @@ public final class SettingsEntry {
             host = new WeakReference<>(activity);
             Logger.printInfo(() -> "Settings opened over " + name);
             return true;
-        } catch (Exception ex) {
-            opening.remove(activity);
-            Logger.printException(() -> "Could not open the Hushfacebook settings over " + name, ex);
+        } catch (Throwable ex) {
+            try {
+                opening.remove(activity);
+            } catch (Throwable ignored) {
+            }
+            try {
+                Logger.printException(() -> "Could not open the Hushfacebook settings over " + name, ex);
+            } catch (Throwable ignored) {
+            }
             return false;
         }
     }
@@ -1099,7 +1229,9 @@ public final class SettingsEntry {
      * or a notification, opens over [activity] now rather than at the next screen.
      */
     public static void openIfRequested(Activity activity) {
-        if (openPending) OpenWhenResumed.openWhenSettled(activity);
+        failOpen("open if requested", () -> {
+            if (openPending) OpenWhenResumed.openWhenSettled(activity);
+        });
     }
 
     /** Whether the screen is over [activity] or waiting to open, so a page opened now would cover it. */

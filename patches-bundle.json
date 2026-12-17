@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T05:13:08",
-  "description": "BOS fork v0.28.1: privacy defaults - coexist/signature-trust patches off by default; hold analytics/camera-roll/motion, don't send reel watch history, don't save search history, turn off auto-translation, hide Meta AI summaries, hide read receipts/typing, appear offline ON by default. Anonymous story viewing stays off.",
-  "download_url": "https://github.com/blazeaaa398-coder/BOS-Hushfacebook/releases/download/v0.28.1/patches-0.28.1.mpp",
+  "created_at": "2026-12-17T22:30:00",
+  "description": "BOS fork v0.28.2: fail-open launch fixes - Utils.setContext/pause/settings entry and lifecycle callbacks can no longer throw into Facebook startup; failures latch features off / pause to stock. Privacy defaults from v0.28.1 unchanged (coexist/signature-trust opt-in).",
+  "download_url": "https://github.com/blazeaaa398-coder/BOS-Hushfacebook/releases/download/v0.28.2/patches-0.28.2.mpp",
   "signature_download_url": "",
-  "version": "0.28.1"
+  "version": "0.28.2"
 }

@@ -307,9 +307,12 @@ public class Utils {
                 }
             });
             return true;
-        } catch (RejectedExecutionException error) {
+        } catch (Throwable error) {
             backgroundTasksInFlight.decrementAndGet();
-            Logger.printException(() -> "Background task queue is full", error);
+            try {
+                Logger.printException(() -> "Background task could not be queued", error);
+            } catch (Throwable ignored) {
+            }
             return false;
         }
     }
@@ -630,44 +633,79 @@ public class Utils {
         return cached;
     }
 
+    /**
+     * Fail-open entry boundary (BOS): injected at index 0 of the host Application's
+     * onCreate, before Facebook's own startup, in every process. Nothing here may
+     * throw into the host: each step is isolated, a failure leaves that feature off
+     * and Facebook stock. The pause/safe-mode decision runs before settings are
+     * marked ready; if it fails, HushfacebookPause latches the process paused, so
+     * every setting answers its stock value.
+     */
     public static void setContext(Context appContext) {
-        // Intentionally use logger before context is set,
-        // to expose any bugs in the 'no context available' logger code.
-        Logger.printInfo(() -> "Set context: " + appContext);
+        if (appContext == null) return;
+        try {
+            Logger.printInfo(() -> "Set context: " + appContext);
+        } catch (Throwable ignored) {
+        }
         // Must initially set context to check the app language.
         context = appContext;
 
-        // Before any hook reads a setting: whether this process runs with Hushfacebook paused, and
-        // the record that lets three crashed starts in a row turn safe mode on.
-        HushfacebookPause.onProcessStart(appContext);
+        try {
+            // Before any hook reads a setting: whether this process runs with
+            // Hushfacebook paused, and the record that lets three crashed starts
+            // in a row turn safe mode on.
+            HushfacebookPause.onProcessStart(appContext);
+        } catch (Throwable ignored) {
+            // HushfacebookPause already latches paused on its own failures; this
+            // guard covers class-loading/linkage failures reaching it at all.
+            try {
+                HushfacebookPause.pauseFailOpen();
+            } catch (Throwable ignoredAgain) {
+            }
+        }
         // Only now may a hook read one. See settingsReady().
         settingsReady = true;
 
-        // Follow the activity rather than keeping the first one. The host recreates its main
-        // activity on a configuration change it does not swallow, and this hook runs again for
-        // the new one; holding the old instance left every overlay attaching to a window nobody
-        // is looking at, which isFinishing() does not report because a recreated activity is
-        // destroyed rather than finishing.
-        if (appContext instanceof Activity activity && getActivity() != activity) {
-            setActivity(activity);
+        try {
+            // Follow the activity rather than keeping the first one. The host
+            // recreates its main activity on a configuration change it does not
+            // swallow, and this hook runs again for the new one; holding the old
+            // instance left every overlay attaching to a window nobody is looking
+            // at, which isFinishing() does not report because a recreated activity
+            // is destroyed rather than finishing.
+            if (appContext instanceof Activity activity && getActivity() != activity) {
+                setActivity(activity);
+            }
+        } catch (Throwable ignored) {
         }
-        // Facebook sets its own language after this runs, and a configuration change behind its
-        // back can put the phone's in its place; each fresh screen notes Facebook's (#584).
-        if (appContext instanceof Application application) {
-            L10n.watchFacebooksLanguages(application);
+        try {
+            // Facebook sets its own language after this runs, and a configuration
+            // change behind its back can put the phone's in its place; each fresh
+            // screen notes Facebook's (#584).
+            if (appContext instanceof Application application) {
+                L10n.watchFacebooksLanguages(application);
+            }
+        } catch (Throwable ignored) {
         }
-
-        AppLanguage language = BaseSettings.MORPHE_LANGUAGE.get();
-        if (language != AppLanguage.DEFAULT) {
-            // Create a new context with the desired language.
-            Logger.printDebug(() -> "Using app language: " + language);
-            Configuration config = new Configuration(appContext.getResources().getConfiguration());
-            config.setLocale(language.getLocale());
-            context = appContext.createConfigurationContext(config);
+        try {
+            AppLanguage language = BaseSettings.MORPHE_LANGUAGE.get();
+            if (language != AppLanguage.DEFAULT) {
+                Logger.printDebug(() -> "Using app language: " + language);
+                Configuration config = new Configuration(appContext.getResources().getConfiguration());
+                config.setLocale(language.getLocale());
+                context = appContext.createConfigurationContext(config);
+            }
+        } catch (Throwable ignored) {
+            context = appContext;
         }
-
-        setThemeLightColor(getThemeColor(getThemeLightColorResourceName(), Color.WHITE));
-        setThemeDarkColor(getThemeColor(getThemeDarkColorResourceName(), Color.BLACK));
+        try {
+            setThemeLightColor(getThemeColor(getThemeLightColorResourceName(), Color.WHITE));
+        } catch (Throwable ignored) {
+        }
+        try {
+            setThemeDarkColor(getThemeColor(getThemeDarkColorResourceName(), Color.BLACK));
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void setClipboard(CharSequence text) {
@@ -908,7 +946,12 @@ public class Utils {
      * Automatically logs any exceptions the runnable throws.
      */
     public static void runOnMainThreadDelayed(Runnable runnable, long delayMillis) {
-        new Handler(Looper.getMainLooper()).postDelayed(() -> runAndLogFailure(runnable), delayMillis);
+        try {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> runAndLogFailure(runnable), delayMillis);
+        } catch (Throwable ignored) {
+            // Fail-open: a callback that cannot be posted is dropped, never thrown
+            // into the host lifecycle method that asked for it.
+        }
     }
 
     /**
@@ -928,10 +971,13 @@ public class Utils {
         try {
             runnable.run();
         } catch (Throwable failure) {
-            Logger.printException(
-                    () -> runnable.getClass().getSimpleName() + ": " + failure.getMessage(),
-                    failure
-            );
+            try {
+                Logger.printException(
+                        () -> runnable.getClass().getSimpleName() + ": " + failure.getMessage(),
+                        failure
+                );
+            } catch (Throwable ignored) {
+            }
         }
     }
 
