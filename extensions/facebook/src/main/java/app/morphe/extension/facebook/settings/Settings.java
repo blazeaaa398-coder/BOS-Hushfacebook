@@ -1630,7 +1630,7 @@ public class Settings extends BaseSettings {
      * already watched may come back in the feed.
      */
     public static final BooleanSetting DONT_SEND_REEL_WATCH_HISTORY =
-            new BooleanSetting("hushfacebook_dont_send_reel_watch_history", FALSE);
+            new BooleanSetting("hushfacebook_dont_send_reel_watch_history", TRUE);
 
     /**
      * The Reels tab's next reel, picked from what Facebook has loaded ({@link
@@ -1673,7 +1673,7 @@ public class Settings extends BaseSettings {
      * The uploader is resumed as Facebook starts, so a change shows fully after a restart.
      */
     public static final BooleanSetting HOLD_ANALYTICS_UPLOADS =
-            new BooleanSetting("hushfacebook_hold_analytics_uploads", FALSE, true);
+            new BooleanSetting("hushfacebook_hold_analytics_uploads", TRUE, true);
 
     /**
      * Facebook's camera roll cloud processing and its media count reports
@@ -1681,7 +1681,7 @@ public class Settings extends BaseSettings {
      * cancels the work it scheduled the next time it checks, which a restart brings about.
      */
     public static final BooleanSetting HOLD_CAMERA_ROLL_PROCESSING =
-            new BooleanSetting("hushfacebook_hold_camera_roll_processing", FALSE, true);
+            new BooleanSetting("hushfacebook_hold_camera_roll_processing", TRUE, true);
 
     /**
      * Facebook's always-on motion listeners, shake to report's and the device-signal collector's
@@ -1689,7 +1689,7 @@ public class Settings extends BaseSettings {
      * registers them as it starts, so a change shows after a restart.
      */
     public static final BooleanSetting HOLD_MOTION_SENSORS =
-            new BooleanSetting("hushfacebook_hold_motion_sensors", FALSE, true);
+            new BooleanSetting("hushfacebook_hold_motion_sensors", TRUE, true);
 
     /**
      * Screenshots of the screens Facebook marks secure ({@link app.morphe.extension.facebook.misc.Screenshots}).
@@ -1746,24 +1746,24 @@ public class Settings extends BaseSettings {
      * ({@link app.morphe.extension.facebook.chats.TypingIndicator}). Both start off.
      */
     public static final BooleanSetting HIDE_CHAT_TYPING =
-            new BooleanSetting("hushfacebook_hide_chat_typing", FALSE);
+            new BooleanSetting("hushfacebook_hide_chat_typing", TRUE);
 
     public static final BooleanSetting HIDE_COMMENT_TYPING =
-            new BooleanSetting("hushfacebook_hide_comment_typing", FALSE);
+            new BooleanSetting("hushfacebook_hide_comment_typing", TRUE);
 
     /**
      * The sender sees that you've read a chat that opens inside Facebook
      * ({@link app.morphe.extension.facebook.chats.ReadReceipts}). Starts off.
      */
     public static final BooleanSetting HIDE_READ_RECEIPTS =
-            new BooleanSetting("hushfacebook_hide_read_receipts", FALSE);
+            new BooleanSetting("hushfacebook_hide_read_receipts", TRUE);
 
     /**
      * Your friends stop seeing you as active while you still see who's active
      * ({@link app.morphe.extension.facebook.chats.AppearOffline}, #452). Starts off.
      */
     public static final BooleanSetting APPEAR_OFFLINE =
-            new BooleanSetting("hushfacebook_appear_offline", FALSE);
+            new BooleanSetting("hushfacebook_appear_offline", TRUE);
 
     /**
      * Photos and videos sent from a chat that opens inside Facebook go out as the originals
@@ -2061,7 +2061,7 @@ public class Settings extends BaseSettings {
      * shows on the next comment sheet or post drawn.
      */
     public static final BooleanSetting HIDE_META_AI_SUMMARIES =
-            new BooleanSetting("hushfacebook_hide_meta_ai_summaries", FALSE);
+            new BooleanSetting("hushfacebook_hide_meta_ai_summaries", TRUE);
 
     /**
      * A long press on Like doesn't open the reaction picker, so a tap that likes is all Like does
@@ -3411,7 +3411,7 @@ public class Settings extends BaseSettings {
      * in the history stay. Off by default.
      */
     public static final BooleanSetting DONT_SAVE_SEARCH_HISTORY =
-            new BooleanSetting("hushfacebook_dont_save_search_history", FALSE);
+            new BooleanSetting("hushfacebook_dont_save_search_history", TRUE);
 
     /**
      * The Posted date filter in post search opens Facebook's own from and to month picker, with a
@@ -4878,7 +4878,7 @@ public class Settings extends BaseSettings {
      * change shows on the posts, comments and reels drawn after it.
      */
     public static final BooleanSetting TURN_OFF_AUTO_TRANSLATION =
-            new BooleanSetting("hushfacebook_turn_off_auto_translation", FALSE);
+            new BooleanSetting("hushfacebook_turn_off_auto_translation", TRUE);
 
     /**
      * Posts in another language show without Facebook's See translation link under them, through the

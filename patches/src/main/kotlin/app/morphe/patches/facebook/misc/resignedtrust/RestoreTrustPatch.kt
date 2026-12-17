@@ -60,7 +60,7 @@ val restoreTrustPatch = patch(
         "under another package name included (pick it under Links and sharing if Android doesn't). Profiles, " +
         "photos, posts and Marketplace listings open on a patched Facebook with or without it. Root Mount " +
         "installs don't need it. Works as soon as you patch it in, with no switch.",
-    default = true,
+    default = false, // BOS privacy: signature-trust opt-in only
 ) {
     category("Fixes")
     dependsOn(settingsPatch)

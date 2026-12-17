@@ -57,7 +57,7 @@ public class AppearOfflineTest {
 
     @Test
     public void theSwitchStartsOffAndOnReportsYouAsAway() {
-        assertFalse("the switch starts off", Settings.APPEAR_OFFLINE.defaultValue);
+        assertTrue("the switch starts on", Settings.APPEAR_OFFLINE.defaultValue);
         assertFalse(AppearOffline.selfReport(true));
         assertSame(PresenceStatus.IDLE, AppearOffline.presenceWrite(PresenceStatus.ACTIVE));
         assertFalse(AppearOffline.clientSetting(true));
