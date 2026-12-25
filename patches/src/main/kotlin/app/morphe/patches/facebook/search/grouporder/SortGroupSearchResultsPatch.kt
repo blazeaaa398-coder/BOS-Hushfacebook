@@ -5,9 +5,12 @@
 package app.morphe.patches.facebook.search.grouporder
 
 import app.morphe.patcher.StringComparisonType
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
-import app.morphe.patcher.patch.BytecodePatchContext
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.classDefByStrings
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patches.facebook.ads.sponsoredsearch.IMMUTABLE_LIST
@@ -29,7 +32,6 @@ import app.morphe.patches.facebook.search.filterPageModulesFirst
 import app.morphe.patches.facebook.search.pageConstructorOf
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.classDefForEachReferencing
-import app.morphe.util.executeBytecode
 import app.morphe.util.readOnly
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -71,7 +73,7 @@ private const val STRING = "Ljava/lang/String;"
 private const val CLASS = "Ljava/lang/Class;"
 private const val CHAR_SEQUENCE = "Ljava/lang/CharSequence;"
 
-/** A call made with constants after its first argument: the call, and each constant (an Int, or a class type). */
+/** A call made with constants after its first argument, or with none: the call, and each constant (an Int, or a class type). */
 internal class ConstantCall(val call: MethodReference, val constants: List<Any>)
 
 /** How a build's group results show their lines: [GroupRows] up to 589, [EntityGroupRows] from 590 on. */
@@ -121,7 +123,8 @@ internal class WrappedResults(
 /**
  * How Facebook builds a group result's row from a search module, named here as on 589 arm64:
  * the module's [edge] (LX/0CyF's A02, an LX/01cL), the edge's [node] (A0r, an LX/0Cyf), the
- * node's [results] (A01) and their [items] (A1d), one item's [entity] (A0q) and its [typeName]; the
+ * node's [results] (A01, or on the Android 9 build the tree read it wraps, LX/01Bu's A0J with its
+ * two keys) and their [items] (A1d), one item's [entity] (A0q) and its [typeName]; the
  * row holder built with [parent] (LX/0D0V's `(01cL, Object, I)`) and the item's row made with
  * [child] (A00); and the row's lines: the lines holder the [reader] singleton (LX/119P's A00) answers
  * through [lines] (A02, an LX/0jLj), its list of lines ([lineList], read the way the reader's
@@ -132,7 +135,7 @@ internal class GroupRows(
     override val pages: SearchPages,
     val edge: FieldReference,
     val node: MethodReference,
-    val results: MethodReference,
+    val results: ConstantCall,
     val items: MethodReference,
     val entity: MethodReference,
     val typeName: MethodReference,
@@ -171,6 +174,9 @@ internal class GroupRows(
  * ([EntityGroupRows]), so there the stub takes that way to the same lines. 590's Groups tab draws
  * each group as a result with buttons around that same entity result (its Join), which the stub
  * reads too ([WrappedResults]); pass 31 saw that tab keep Facebook's order with no group read.
+ * Pass 32 then showed the tab's groups come as modules holding one native template view instead,
+ * the member count only in the template's text, so every stub ends by handing a module nothing
+ * else read to the extension's template reader ([TemplateRows]).
  */
 @Suppress("unused")
 val sortGroupSearchResultsPatch = patch(
@@ -183,7 +189,7 @@ val sortGroupSearchResultsPatch = patch(
     dependsOn(settingsPatch, facebookExtensionPatch)
     compatibleWith(*AppCompatibilities.facebook())
 
-    executeBytecode {
+    execute {
         requireStatusMethod("groupSearchOrder")
         sortGroupRows(groupLines())
         enableStatus("groupSearchOrder")
@@ -195,7 +201,7 @@ val sortGroupSearchResultsPatch = patch(
  * converter is gone (590), the entity card's ([entityGroupRows]). Throws, with both reasons, when
  * neither is there.
  */
-internal fun BytecodePatchContext.groupLines(): GroupLines {
+internal fun groupLines(): GroupLines {
     val converter = try {
         return groupRows()
     } catch (moved: PatchException) {
@@ -213,7 +219,7 @@ internal fun BytecodePatchContext.groupLines(): GroupLines {
  * constructor, which the extension then runs GroupSearchOrder in. The hook goes in once whichever
  * search patches ask for it.
  */
-internal fun BytecodePatchContext.sortGroupRows(rows: GroupLines) {
+internal fun sortGroupRows(rows: GroupLines) {
     fillGroupLine(rows)
     val page = mutableClassDefBy(rows.pages.page)
     val constructor = pageConstructorOf(page.methods, page.superclass, PATCH)
@@ -275,6 +281,10 @@ private fun constantBefore(code: List<Instruction>, index: Int, register: Int): 
     return null
 }
 
+/** Whether [type] is [parent] or one of its subclasses. */
+private fun inherits(type: String, parent: String): Boolean =
+    generateSequence(type) { classDefByOrNull(it)?.superclass }.any { it == parent }
+
 /** [code]'s call at [index] with the constants it hands after its first argument, which have to match its parameters. */
 private fun constantCall(code: List<Instruction>, index: Int, call: MethodReference, what: String): ConstantCall {
     val static = code[index].opcode == Opcode.INVOKE_STATIC || code[index].opcode == Opcode.INVOKE_STATIC_RANGE
@@ -297,9 +307,14 @@ private fun constantCall(code: List<Instruction>, index: Int, call: MethodRefere
 private class Walk(val method: Method) {
     val code = method.readOnly().implementation?.instructions?.toList().orEmpty()
 
-    fun <T : Any> next(after: Int, what: String, until: Int = code.size, pick: (Instruction) -> T?): Pair<Int, T> {
+    fun <T : Any> next(after: Int, what: String, until: Int = code.size, pick: (Instruction) -> T?): Pair<Int, T> =
+        nextOrNull(after, until, pick) ?: throw PatchException(
+            "$PATCH: ${method.definingClass}->${method.name} has no $what where it builds a search result's row",
+        )
+
+    fun <T : Any> nextOrNull(after: Int, until: Int = code.size, pick: (Instruction) -> T?): Pair<Int, T>? {
         for (at in after + 1 until until) pick(code[at])?.let { return at to it }
-        throw PatchException("$PATCH: ${method.definingClass}->${method.name} has no $what where it builds a search result's row")
+        return null
     }
 }
 
@@ -311,7 +326,7 @@ private class Walk(val method: Method) {
  * to the next row key. The converter has to switch on [GROUP_TYPE_NAME]'s hash, and every class,
  * field and method the stub reaches has to be public. Throws when any of it has moved.
  */
-internal fun BytecodePatchContext.groupRows(): GroupRows {
+internal fun groupRows(): GroupRows {
     val pages = searchPages()
     val module = pages.module
     val converters = classDefByStrings(GROUP_ROW_KEY, StringComparisonType.EQUALS)
@@ -342,9 +357,17 @@ internal fun BytecodePatchContext.groupRows(): GroupRows {
         directCall(instruction)?.takeIf { it.name == "<init>" && parametersOf(it) == listOf(edgeType, OBJECT, "I") }
     }
     val holder = parent.definingClass
-    val (resultsAt, results) = walk.next(parentAt, "call asking the node for its results") { instruction ->
+    // 589's Android 9 build asks the node with the tree read its getter wraps, handing over the getter's two keys.
+    val (resultsAt, results) = walk.nextOrNull(parentAt) { instruction ->
         virtualCall(instruction)?.takeIf { it.definingClass == nodeType && it.parameterTypes.isEmpty() && it.returnType == edgeType }
-    }
+    }?.let { (at, call) -> at to ConstantCall(call, emptyList()) }
+        ?: walk.next(parentAt, "call asking the node for its results") { instruction ->
+            staticCall(instruction)?.takeIf {
+                val parameters = parametersOf(it)
+                parameters.size == 3 && parameters.drop(1) == listOf("I", "I") && it.returnType == edgeType &&
+                    inherits(nodeType, parameters.first())
+            }
+        }.let { (at, call) -> at to constantCall(walk.code, at, call, "the node's results") }
     val (itemsAt, items) = walk.next(resultsAt, "call asking the results for their items") { instruction ->
         virtualCall(instruction)?.takeIf { it.definingClass == edgeType && it.parameterTypes.isEmpty() && it.returnType == IMMUTABLE_LIST }
     }
@@ -416,7 +439,7 @@ internal fun BytecodePatchContext.groupRows(): GroupRows {
     requireReadable(edge, "the search module's edge", static = false)
     requireReadable(reader, "the lines reader", static = true)
     listOf(
-        node to "the module's node", results to "the node's results", items to "the results' items",
+        node to "the module's node", results.call to "the node's results", items to "the results' items",
         entity to "an item's entity", typeName to "an entity's type name", parent to "the row holder",
         child to "an item's row", lines to "a row's lines", list to "the lines holder's list",
         tree to "a line's words tree", lineText to "a line's words",
@@ -466,7 +489,7 @@ private fun entityRead(card: ClassDef, result: String): List<MethodReference>? {
 }
 
 /** Whether [type] is a class of the app declaring `[name]()String`. */
-private fun BytecodePatchContext.declaresString(type: String, name: String): Boolean =
+private fun declaresString(type: String, name: String): Boolean =
     classDefByOrNull(type)?.methods?.any { it.name == name && it.parameterTypes.isEmpty() && it.returnType == STRING } == true
 
 /**
@@ -478,7 +501,7 @@ private fun BytecodePatchContext.declaresString(type: String, name: String): Boo
  * the order the entity declares them. Every class the stub reaches, and the tree, has to be public.
  * Throws when any of it has moved, or when it isn't exactly one way.
  */
-internal fun BytecodePatchContext.entityGroupRows(): EntityGroupRows {
+internal fun entityGroupRows(): EntityGroupRows {
     val pages = searchPages()
     val module = classDefBy(pages.module)
     val cards = classDefByStrings(SEARCH_CARD_KEY, StringComparisonType.EQUALS)
@@ -534,7 +557,7 @@ internal fun BytecodePatchContext.entityGroupRows(): EntityGroupRows {
 }
 
 /** How the stub calls a method of [type]: through the interface when it's one. */
-private fun BytecodePatchContext.invokeOf(type: String): String =
+private fun invokeOf(type: String): String =
     if (AccessFlags.INTERFACE.isSet(classDefBy(type).accessFlags)) "invoke-interface" else "invoke-virtual"
 
 private val LIST_TYPES = setOf(IMMUTABLE_LIST, "Ljava/util/List;")
@@ -580,7 +603,7 @@ private fun listedResults(method: Method, result: MethodReference, view: MethodR
 }
 
 /** Throws unless [type] is a public class of the app, which the stub may cast to and call through. */
-private fun BytecodePatchContext.requirePublicType(type: String, what: String) {
+private fun requirePublicType(type: String, what: String) {
     val classDef = classDefByOrNull(type) ?: throw PatchException("$PATCH: $type, $what, isn't in the app")
     if (!AccessFlags.PUBLIC.isSet(classDef.accessFlags)) {
         throw PatchException("$PATCH: $type, $what, isn't public, so the extension can't reach it")
@@ -588,7 +611,7 @@ private fun BytecodePatchContext.requirePublicType(type: String, what: String) {
 }
 
 /** Throws unless [field] is a public field of a public class, static when [static] says so. */
-private fun BytecodePatchContext.requireReadable(field: FieldReference, what: String, static: Boolean) {
+private fun requireReadable(field: FieldReference, what: String, static: Boolean) {
     requirePublicType(field.definingClass, what)
     val declared = classDefBy(field.definingClass).fields.singleOrNull { it.name == field.name && it.type == field.type }
         ?: throw PatchException("$PATCH: ${smali(field)}, $what, isn't declared there")
@@ -601,7 +624,7 @@ private fun BytecodePatchContext.requireReadable(field: FieldReference, what: St
  * Throws unless [call] names a public class and resolves to a public method, declared there or in
  * one of its superclasses, as the runtime finds it.
  */
-private fun BytecodePatchContext.requireCallable(call: MethodReference, what: String) {
+private fun requireCallable(call: MethodReference, what: String) {
     requirePublicType(call.definingClass, what)
     var type: String? = call.definingClass
     while (type != null && type != OBJECT) {
@@ -631,9 +654,10 @@ private fun constantsInto(call: ConstantCall, registers: List<String>): String =
 /**
  * The body of GroupSearchOrder's groupLine for [rows]: for a search module holding exactly one
  * result whose entity's type name is [GROUP_TYPE_NAME], the row's lines the way Facebook reads
- * them, joined by newlines; null for any other module. Uses v0 to v7 and the parameter.
+ * them, joined by newlines; otherwise whatever [tail] ([templateTailSmali]) answers from `:none`.
+ * Uses v0 to v7 and the parameter.
  */
-internal fun groupLineSmali(rows: GroupRows): String {
+internal fun groupLineSmali(rows: GroupRows, tail: String): String {
     val module = rows.pages.module
     val holder = rows.parent.definingClass
     val line = rows.lineTree.call.parameterTypes.first().toString()
@@ -646,7 +670,12 @@ internal fun groupLineSmali(rows: GroupRows): String {
         appendLine("invoke-virtual { v0 }, ${smali(rows.node)}")
         appendLine("move-result-object v1")
         appendLine("if-eqz v1, :none")
-        appendLine("invoke-virtual { v1 }, ${smali(rows.results)}")
+        if (rows.results.constants.isEmpty()) {
+            appendLine("invoke-virtual { v1 }, ${smali(rows.results.call)}")
+        } else {
+            append(constantsInto(rows.results, listOf("v2", "v3")))
+            appendLine("invoke-static { v1, v2, v3 }, ${smali(rows.results.call)}")
+        }
         appendLine("move-result-object v2")
         appendLine("if-eqz v2, :none")
         appendLine("invoke-virtual { v2 }, ${smali(rows.items)}")
@@ -718,21 +747,19 @@ internal fun groupLineSmali(rows: GroupRows): String {
         appendLine("goto :next")
         appendLine(":done")
         appendLine("return-object v5")
-        appendLine(":none")
-        appendLine("const/4 v0, 0x0")
-        appendLine("return-object v0")
+        append(tail)
     }
 }
 
 /**
  * The body of GroupSearchOrder's groupLine for 590's [rows]: for a search module whose tree is a
  * result answering an entity whose kind's type name is [GROUP_TYPE_NAME], the entity's lines, each
- * one's words, joined by newlines; null for any other module. A tree answering no plain result is
- * read through each result with buttons in turn ([EntityGroupRows.wrapped]), when that lists exactly
- * one item, as each group on the Groups tab does (#683); one listing several keeps its place. Uses
- * v0 to v3 and the parameter.
+ * one's words, joined by newlines; otherwise whatever [tail] ([templateTailSmali]) answers from
+ * `:none`. A tree answering no plain result is read through each result with buttons in turn
+ * ([EntityGroupRows.wrapped]), when that lists exactly one item; one listing several keeps its
+ * place. Uses v0 to v3 and the parameter.
  */
-internal fun entityGroupLineSmali(rows: EntityGroupRows): String {
+internal fun entityGroupLineSmali(rows: EntityGroupRows, tail: String): String {
     val module = rows.pages.module
     val view = rows.view.definingClass
     return buildString {
@@ -804,18 +831,18 @@ internal fun entityGroupLineSmali(rows: EntityGroupRows): String {
             appendLine(":skip_$index")
         }
         appendLine("return-object v2")
-        appendLine(":none")
-        appendLine("const/4 v0, 0x0")
-        appendLine("return-object v0")
+        append(tail)
     }
 }
 
 /**
- * Rebuilds GroupSearchOrder's groupLine with [groupLineSmali], or [entityGroupLineSmali] on 590.
- * D8 builds the stub's `return null` in two registers, so it's replaced by one with
- * [GROUP_LINE_REGISTERS].
+ * Rebuilds GroupSearchOrder's groupLine with [groupLineSmali], or [entityGroupLineSmali] on 590,
+ * each ending in [templateTailSmali] for a group the server draws as a native template, as 590's
+ * Groups tab draws every one (#683). D8 builds the stub's `return null` in two registers, so it's
+ * replaced by one with [GROUP_LINE_REGISTERS].
  */
-internal fun BytecodePatchContext.fillGroupLine(rows: GroupLines) {
+internal fun fillGroupLine(rows: GroupLines) {
+    val tail = templateTailSmali(rows.pages, templateRows(rows.pages))
     val order = mutableClassDefBy(GROUP_SEARCH_ORDER_CLASS)
     val stubbed = order.methods.singleOrNull {
         it.name == GROUP_LINE_STUB && it.returnType == CHAR_SEQUENCE && AccessFlags.STATIC.isSet(it.accessFlags) &&
@@ -827,11 +854,11 @@ internal fun BytecodePatchContext.fillGroupLine(rows: GroupLines) {
     ).toMutable()
     if (!order.methods.remove(stubbed)) throw PatchException("$GROUP_SEARCH_ORDER_CLASS->$GROUP_LINE_STUB couldn't be replaced")
     order.methods.add(line)
-    line.addInstructionsWithLabels(
+    line.addInstructions(
         0,
         when (rows) {
-            is GroupRows -> groupLineSmali(rows)
-            is EntityGroupRows -> entityGroupLineSmali(rows)
+            is GroupRows -> groupLineSmali(rows, tail)
+            is EntityGroupRows -> entityGroupLineSmali(rows, tail)
         },
     )
 }

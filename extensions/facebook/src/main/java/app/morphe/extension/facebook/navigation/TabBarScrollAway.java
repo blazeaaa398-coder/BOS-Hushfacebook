@@ -6,6 +6,8 @@ package app.morphe.extension.facebook.navigation;
 
 import android.app.Activity;
 import android.app.Application;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Rect;
@@ -21,8 +23,11 @@ import androidx.annotation.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import app.morphe.extension.facebook.settings.FamilyNames;
@@ -106,7 +111,7 @@ public final class TabBarScrollAway {
     private static volatile boolean offTheFeed;
 
     /** The main screen, for the tab it shows. */
-    private static volatile WeakReference<Activity> mainScreen = new WeakReference<>(null);
+    static volatile WeakReference<Activity> mainScreen = new WeakReference<>(null);
 
     /**
      * Whether the bar was kept, and whether it was see-through, as Facebook's check first ran in
@@ -161,6 +166,7 @@ public final class TabBarScrollAway {
         reelsTabList = new WeakReference<>(null);
         listIdForTests = 0;
         restingRow = 0;
+        windowRows.clear();
     }
 
     /**
@@ -192,6 +198,7 @@ public final class TabBarScrollAway {
 
     /** A new main screen, as it's created. */
     static void mainScreenCreated(Activity screen) {
+        if (mainScreen.get() != screen) sectionWatch = null;
         mainScreen = new WeakReference<>(screen);
         frontScreen = new WeakReference<>(screen);
         forgetTabBar();
@@ -231,6 +238,33 @@ public final class TabBarScrollAway {
         Activity main = mainScreen.get();
         Activity front = frontScreen.get();
         return main != null && front != null && front != main && !front.isFinishing() && !front.isDestroyed();
+    }
+
+    /** The screen the Reels list being made on this thread belongs to, from its start to its row's height. */
+    private static final ThreadLocal<WeakReference<Activity>> listScreen = new ThreadLocal<>();
+
+    /**
+     * The hook at the start of the Reels list's maker, with the context it makes the list for. Facebook
+     * makes the Reels tab's list again while another screen covers the main one, as it does a while
+     * after a Page's link opens, and the screen in front alone made that list's rows look like the
+     * other screen's (#575, #715). Never throws.
+     */
+    public static void reelListFor(@Nullable Context context) {
+        try {
+            Context at = context;
+            while (at instanceof ContextWrapper && !(at instanceof Activity)) at = ((ContextWrapper) at).getBaseContext();
+            if (at instanceof Activity) listScreen.set(new WeakReference<>((Activity) at));
+            else listScreen.remove();
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "Reels row under the top bar", failure);
+        }
+    }
+
+    /** Whether the Reels list being made on this thread is known to be the main screen's own. */
+    private static boolean madeForMainScreen() {
+        WeakReference<Activity> made = listScreen.get();
+        Activity screen = made == null ? null : made.get();
+        return screen != null && screen == mainScreen.get();
     }
 
     /**
@@ -329,7 +363,8 @@ public final class TabBarScrollAway {
      * under the bars once it shows, with the tabs at the top, the padding Facebook handed the list
      * for the tab bar ({@link #tabPadding}), or on the Reels tab, the padding {@link #pagesTop}
      * dropped. Anywhere else, in a picture in picture window, for a screen over the main one such as
-     * a saved video opened from the Reels tab's library ({@link #behindAnotherScreen}), paused,
+     * a saved video opened from the Reels tab's library ({@link #behindAnotherScreen}, unless the
+     * list is known to be the main screen's own, {@link #reelListFor}), paused,
      * before the settings are ready or on a failure, it's Facebook's own height, but for a screen
      * over the main one whose list runs down to three-button navigation ({@link #aboveButtons}).
      *
@@ -362,6 +397,8 @@ public final class TabBarScrollAway {
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "Reels row under the top bar", failure);
             return height;
+        } finally {
+            listScreen.remove();
         }
     }
 
@@ -377,11 +414,12 @@ public final class TabBarScrollAway {
      */
     static int rowFor(int height, int tabPad, int list, int window) {
         if (inWindow()) {
+            noteWindowRow(height);
             Logger.printDebug(() -> "Top bars: a Reels row of " + height
                     + " in a picture in picture window, left as Facebook made it");
             return height;
         }
-        if (behindAnotherScreen()) {
+        if (behindAnotherScreen() && !madeForMainScreen()) {
             int fit = aboveButtons(height);
             if (fit > height) {
                 Logger.printDebug(() -> "Top bars: a Reels row of " + height
@@ -420,6 +458,133 @@ public final class TabBarScrollAway {
      * the rows it made in between, so those get this one (#621).
      */
     private static volatile int restingRow;
+
+    /**
+     * Row heights Facebook built while the main screen sat in a picture-in-picture window (#750, #758).
+     * Keeping Facebook's height inside the window preserves playback on unlock (#495); once the window
+     * expands back to full screen, any row built at one of these heights rebinds to the full-screen list.
+     * Someone can pinch the window to a new size any number of times, so the cap is well past that.
+     */
+    private static final Set<Integer> windowRows = Collections.synchronizedSet(new HashSet<>());
+
+    private static void noteWindowRow(int height) {
+        if (height > 0 && windowRows.size() < 512) windowRows.add(height);
+    }
+
+    /** Called by the Reels root even when its children are prepared off the UI thread. */
+    public static void bindReelSection(Object context, int height) {
+        try {
+            Activity screen = mainScreen.get();
+            if (context == null || height <= 0 || screen == null || !Utils.settingsReady() || Setting.isPaused()) return;
+            boolean tablet = screen.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+            boolean windowed = inWindow();
+            if (windowed) noteWindowRow(height);
+            if (!tablet && !windowed && !windowRows.contains(height) && sectionWatch == null) return;
+            WeakReference<Object> scope = new WeakReference<>(context);
+            screen.runOnUiThread(() -> {
+                if (screen != mainScreen.get() || screen.isDestroyed() || screen.isFinishing()) return;
+                View decor = screen.getWindow().peekDecorView();
+                if (decor == null || scope.get() == null) return;
+                if (sectionWatch == null) {
+                    sectionWatch = new ReelLayout();
+                    decor.getViewTreeObserver().addOnGlobalLayoutListener(sectionWatch);
+                }
+                // The last layout can arrive before the section, including during a rebind.
+                ReelLayout watch = sectionWatch;
+                if (watch.scope == null || watch.scope.get() != scope.get() || watch.height != height) {
+                    watch.scope = scope;
+                    watch.height = height;
+                    watch.requested = 0;
+                }
+                watch.onGlobalLayout();
+            });
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "Reels row under the top bar", failure);
+        }
+    }
+
+    /** Filled by the patch with Facebook's async state update for the scoped Reels root. */
+    public static boolean requestReelResize(Object context, int newHeight) {
+        return false;
+    }
+
+    static java.util.function.BiPredicate<Object, Integer> resizeRequest = TabBarScrollAway::requestReelResize;
+    private static ReelLayout sectionWatch;
+
+    /** The list can arrive after its rows or be replaced on rotation. Observe the main window. */
+    private static final class ReelLayout implements android.view.ViewTreeObserver.OnGlobalLayoutListener {
+        WeakReference<Object> scope;
+        int height;
+        int requested;
+        int generation;
+
+        @Override
+        public void onGlobalLayout() {
+            measure(true);
+        }
+
+        private void measure(boolean retry) {
+            try {
+                if (this != sectionWatch || scope == null || scope.get() == null) return;
+                View list = reelsListShown();
+                if (list == null || behindAnotherScreen() || !onReelsTabScreen(list)) return;
+                int fit = reelsListHeight();
+                if (fit == requested || !refreshReels(height, fit)) return;
+                requested = fit;
+                int ticket = ++generation;
+                WeakReference<Object> captured = scope;
+                if (!list.post(() -> {
+                    try {
+                        Object root = captured.get();
+                        if (this != sectionWatch || scope != captured || root == null || ticket != generation
+                                || requested != fit) return;
+                        if (!list.isAttachedToWindow() || !list.isShown() || behindAnotherScreen()
+                                || !onReelsTabScreen(list) || !refreshReels(height, fit) || reelsListHeight() != fit) {
+                            requested = 0;
+                            return;
+                        }
+                        boolean queued = resizeRequest.test(root, fit);
+                        if (!queued && scope == captured && requested == fit && ticket == generation) {
+                            // Keep this height reserved until the one retry. Another layout can
+                            // arrive before the state queue has accepted the new section.
+                            if (!retry || !list.postDelayed(() -> {
+                                if (scope != captured || requested != fit || ticket != generation) return;
+                                requested = 0;
+                                measure(false);
+                            }, 32L)) requested = 0;
+                        }
+                        Logger.printDebug(() -> "Top bars: Reels layout changed from " + height + " to " + fit
+                                + ", requested new rows " + queued);
+                    } catch (Throwable failure) {
+                        if (scope == captured && requested == fit && ticket == generation) requested = 0;
+                        HookStatus.threw(FAMILY, "Reels row under the top bar", failure);
+                    }
+                })) requested = 0;
+            } catch (Throwable failure) {
+                requested = 0;
+                HookStatus.threw(FAMILY, "Reels row under the top bar", failure);
+            }
+        }
+    }
+
+    private static boolean tabletRows() {
+        Activity screen = mainScreen.get();
+        return screen != null && screen.getResources().getConfiguration().smallestScreenWidthDp >= 600
+                && Utils.settingsReady() && !Setting.isPaused() && !turnedForFullScreen() && !inWindow();
+    }
+
+    /** The same watch items still need new rows after a tablet turns or a floating window expands (#531, #750, #758). */
+    public static boolean refreshReels(int oldHeight, int newHeight) {
+        if (oldHeight <= 0 || newHeight <= 0 || oldHeight == newHeight) return false;
+        try {
+            if (tabletRows()) return true;
+            return windowRows.contains(oldHeight) && newHeight > oldHeight
+                    && Utils.settingsReady() && !Setting.isPaused() && !turnedForFullScreen() && !inWindow();
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "Reels row under the top bar", failure);
+            return false;
+        }
+    }
 
     /**
      * Whether the main screen is on its side because a full-screen video asked for it: its window
@@ -532,7 +697,8 @@ public final class TabBarScrollAway {
             } else if (ReelsTabBarHidden.on() && !topBarKept(tabsOnTop)) {
                 fit = Math.max(1, window - ReelsTabBarHidden.navigationStrip() - ReelsTabBarHidden.pageTop());
             } else {
-                fit = window;
+                int expected = heightBeforeLayout(window, tabsOnTop, under);
+                fit = expected > 0 ? expected : window;
             }
             Logger.printDebug(() -> "Top bars: a Reels row of " + height + " made ahead on its side is taller than the window's "
                     + window + ", worked out upright, made " + fit);
@@ -543,6 +709,19 @@ public final class TabBarScrollAway {
         int wanted;
         boolean keptForRow = rowMade.get() == height && listSeen.get() > 0
                 && (setupSeen.get() == setup || sameListUnderTabBar(setupSeen.get(), setup));
+        // A row can fit the window and still run behind a visible status bar on a tablet.
+        // Never shrink it to a passing list height while the tabs move into place.
+        if (wide && !keptForRow && window >= height && height > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                && tabletRows()) {
+            int expected = heightBeforeLayout(window, tabsOnTop, under);
+            WindowInsets bars = mainScreenInsets();
+            if (expected > 0 && height > expected && (list <= 0 || list == expected)
+                    && bars != null && bars.isVisible(WindowInsets.Type.statusBars())) {
+                HookStatus.bound(FAMILY, "Reels row under the top bar");
+                HookStatus.counted(FAMILY, REEL_ROW_TURNED);
+                return expected;
+            }
+        }
         boolean seenFits = keptForRow && listSeen.get() > height;
         if (shown && list == height && seenFits) {
             // The Reels tab's own list is Facebook's row, so the taller list kept for this row was
@@ -560,8 +739,7 @@ public final class TabBarScrollAway {
         // gets at least the list that's coming (#642).
         int ahead = list > 0 || keptForRow ? 0 : listToCome(window, tabsOnTop, under);
         if (ahead > height) {
-            Logger.printDebug(() -> "Top bars: the Reels list isn't laid out yet, and from the status bar to the"
-                    + " navigation bar it runs " + ahead);
+            Logger.printDebug(() -> "Top bars: the Reels list isn't laid out yet, expected height " + ahead);
         }
         // A list laid out while another tab shows is laid out for that tab. With the tab bar kept on
         // screen under See-through bars, Home leaves the Reels list its whole height, only pushed
@@ -638,8 +816,13 @@ public final class TabBarScrollAway {
      * bar's showing can't be read, and a main screen with no insets to read.
      */
     static int listToCome(int window, boolean tabsOnTop, boolean under) {
-        if (window <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || wide()) return 0;
-        if (tabsOnTop && !Settings.BOTTOM_TAB_BAR.get()) {
+        return wide() ? 0 : heightBeforeLayout(window, tabsOnTop, under);
+    }
+
+    private static int heightBeforeLayout(int window, boolean tabsOnTop, boolean under) {
+        if (window <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0;
+        boolean top = tabsOnTop && !Settings.BOTTOM_TAB_BAR.get();
+        if (top) {
             if (!under) return 0;
         } else if (!TranslucentBars.stretchesPages() || topBarKept(tabsOnTop) || ReelsTabBarHidden.on()) {
             return 0;
@@ -648,7 +831,11 @@ public final class TabBarScrollAway {
         if (insets == null) return 0;
         int status = insets.isVisible(WindowInsets.Type.statusBars())
                 ? Math.max(0, insets.getInsets(WindowInsets.Type.statusBars()).top) : 0;
-        return Math.max(0, window - status - RoundedTabBar.navigationBottom(insets));
+        // On Android 15+ a stretched bottom page runs behind navigation even when the status
+        // bar stays above it. A shorter first row sends the seek bar to the next full-height row.
+        int navigation = !top && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                ? 0 : RoundedTabBar.navigationBottom(insets);
+        return Math.max(0, window - status - navigation);
     }
 
     /** The main screen's window insets, {@link #listInsetsForTests} in tests, or null before its window can say. */
@@ -668,7 +855,7 @@ public final class TabBarScrollAway {
      * row grown to it ran the reel mostly outside the window and Facebook let its video go (#495).
      * It also kept the window's row as the one seen, so the next start's rows came out short.
      */
-    private static boolean inWindow() {
+    static boolean inWindow() {
         Activity screen = mainScreen.get();
         return screen != null && screen.isInPictureInPictureMode();
     }
@@ -694,12 +881,39 @@ public final class TabBarScrollAway {
      * {@link CenteredFeed} leaves it the whole screen even when its pages no longer match its
      * height, as the pages Facebook made before a tablet turned don't (#680).
      */
-    static boolean isReelsList(@Nullable View view) {
+    public static boolean isReelsList(@Nullable View view) {
         if (view == null) return false;
         if (view == reelsList.get() || view == reelsTabList.get()) return true;
         int id = reelsListId();
         if (id == 0) id = listIdForTests;
         return id != 0 && view.getId() == id;
+    }
+
+    /** The home swipe can reach higher than the visible navigation bar (#756). Neither includes the keyboard. */
+    public static int reelNavigationBottom(@Nullable WindowInsets insets) {
+        if (insets == null) return 0;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return insets.getInsets(WindowInsets.Type.navigationBars()
+                    | WindowInsets.Type.mandatorySystemGestures()).bottom;
+        }
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+            return Math.max(insets.getStableInsetBottom(), insets.getMandatorySystemGestureInsets().bottom);
+        }
+        return insets.getStableInsetBottom();
+    }
+
+    /** With tabs at the top, a full reel can stop at Home while its list extends behind it. */
+    public static boolean fillsReelsListAboveNavigation(View list, int height) {
+        if (height <= 0 || height >= list.getHeight() || !isReelsList(list)) return false;
+        int inside = list.getHeight() - list.getPaddingTop() - list.getPaddingBottom();
+        if (height == inside) return true;
+        // A moving viewer changes the overlap, not the size its rows were given. The
+        // scrubber can attach mid-transition and won't look for a list again on its own.
+        WindowInsets insets = listInsetsForTests;
+        if (insets == null) insets = list.getRootWindowInsets();
+        // After picture-in-picture the page can stop at the swipe strip above the
+        // visible navigation bar. Use the same boundary as the scrubber.
+        return height < inside && inside - height <= reelNavigationBottom(insets);
     }
 
     /** The Reels list last found, held weakly, so each row doesn't search the main screen again. */
@@ -755,6 +969,8 @@ public final class TabBarScrollAway {
      * above it, and a row that filled it put the name, sound line and caption on the gesture bar, so
      * the list counts only down to the bar's top there ({@link #pastNavigationBar}; S22: 2241 from
      * 75 in a 2316 window, 2199 as on 588).
+     * A list whose page still stops at the tab bar, or waits for its layout under it, gets the room
+     * that's coming as well ({@link #roomUnderTabBar}).
      * Facebook makes rows off the main thread too and reads the list there itself, so a search that
      * meets the view tree mid-change answers 0 for that row.
      */
@@ -769,7 +985,27 @@ public final class TabBarScrollAway {
         int height = list.getHeight() - list.getPaddingTop() - list.getPaddingBottom();
         if (height <= 0) return 0;
         if (tabsOnTop() && !Settings.BOTTOM_TAB_BAR.get()) return Math.max(0, height - pastNavigationBar(list));
-        return height + ReelsStatusBar.roomAbove(list);
+        return height + ReelsStatusBar.roomAbove(list) + roomUnderTabBar(list);
+    }
+
+    /**
+     * How much taller [list] gets once See-through bars or Rounded tab bar have its page under a tab
+     * bar along the bottom, or 0 once it's laid out there and wherever pages stop at the bar. They
+     * stretch a page as it first draws, and Facebook makes the Reels tab's first rows around that
+     * same frame, off the main thread. Read before the stretch was laid out, the list was as tall as
+     * Facebook's own row (S22, 589: 2041 two milliseconds after the 200 px went), so the 2241 kept
+     * for it was dropped and those rows stayed 200 px short of their list: the next reel showed
+     * under the bar, and the last one loaded sat 200 px low, with the reel before it above.
+     */
+    private static int roomUnderTabBar(View list) {
+        if (!TranslucentBars.stretchesPages() || ReelsTabBarHidden.on()) return 0;
+        View bar = tabBar.get();
+        if (bar == null || !bar.isAttachedToWindow() || bar.getHeight() <= 0 || !GroupTabBar.atBottom(bar)) return 0;
+        try {
+            return TranslucentBars.roomToCome(list, TranslucentBars.laidOutTop(bar));
+        } catch (RuntimeException midChange) {
+            return 0;
+        }
     }
 
     /** The Reels list's window insets for tests, or null to read its window's. */
@@ -903,6 +1139,8 @@ public final class TabBarScrollAway {
         if (ReelsStatusBar.wanted()) bits |= 1 << 7;
         if (Settings.ROUNDED_TAB_BAR.get()) bits |= 1 << 8;
         if (Settings.HIDE_REELS_TAB_BAR.get()) bits |= 1 << 9;
+        // The Reels list stops below the camera with the status bar hidden (#745), so it's shorter.
+        if (ReelsStatusBar.cameraKept()) bits |= 1 << 11;
         return bits;
     }
 

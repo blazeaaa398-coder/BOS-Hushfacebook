@@ -137,7 +137,7 @@ class ReplaySpeedShapesTest {
         val original = builder()
         val before = original.body()
         val context = PatchContexts.of(listOf(classOf(builderType, original), speedRow()))
-        context.offerReplaySpeed(sponsored)
+        offerReplaySpeed(sponsored)
         val patched = context.mutableClassDefBy(builderType).methods.single()
         val after = patched.body()
 
@@ -162,10 +162,11 @@ class ReplaySpeedShapesTest {
     }
 
     /**
-     * 590's shape, cut down: the live check's if-nez and the engagement test both jump past the speed
-     * row, which the test falls into. With [liveReadAgain] the live check is read past the row too.
+     * 591's shape, cut down: the live check's if-nez and the engagement test both jump past the speed
+     * row, which the test falls into. With [liveReadAgain] the live check is read past the row too, and
+     * [check] sits between the call's result and its cast, where 591 null-checks it.
      */
-    private fun fallingIntoRow(liveReadAgain: Boolean = true) = method(
+    private fun fallingIntoRow(liveReadAgain: Boolean = true, check: String = "") = method(
         """
             const/4 v0, 0x0
             iget-boolean v1, p0, $params->A1w:Z
@@ -179,6 +180,7 @@ class ReplaySpeedShapesTest {
             if-eqz v4, :none
             invoke-interface { p1 }, Lfixture/Supplier;->get()Ljava/lang/Object;
             move-result-object v0
+            $check
             check-cast v0, $rowType
             if-nez v2, :done
             const/4 v1, 0x0
@@ -204,7 +206,7 @@ class ReplaySpeedShapesTest {
         val original = fallingIntoRow()
         val before = original.body()
         val context = PatchContexts.of(listOf(classOf(builderType, original), speedRow()))
-        context.offerReplaySpeed(sponsored)
+        offerReplaySpeed(sponsored)
         val patched = context.mutableClassDefBy(builderType).methods.single()
         val after = patched.body()
         assertEquals(listOf(Opcode.IF_NEZ, Opcode.IF_NEZ, Opcode.INVOKE_STATIC_RANGE, Opcode.MOVE_RESULT, Opcode.IF_NEZ, Opcode.IF_EQZ),
@@ -219,6 +221,21 @@ class ReplaySpeedShapesTest {
         assertEquals("Facebook's test still falls into the row", setOf(19, row), flow.normal[13].toSet())
         assertEquals("a live video still skips the row", setOf(19, 9), flow.normal[8].toSet())
         assertEquals(before.map { it.opcode }, after.filterIndexed { index, _ -> index !in 9..12 }.map { it.opcode })
+    }
+
+    @Test
+    fun `the row may null-check its click handler before the cast, and nothing else may sit there`() {
+        assertEquals("the row's isSponsored test", 13, replaySpeedSite(fallingIntoRow(), rowType, sponsored).sponsoredTest)
+        val checked = replaySpeedSite(
+            fallingIntoRow(check = "invoke-static/range { v0 .. v0 }, Lfixture/Checks;->A09(Ljava/lang/Object;)V"), rowType, sponsored)
+        assertEquals("the speed row", 10, checked.speedRow)
+        assertEquals("the row's isSponsored test after the null check", 14, checked.sponsoredTest)
+        assertEquals("isSponsored", 2, checked.sponsored)
+        for (other in listOf(
+            "invoke-static { v2 }, Lfixture/Checks;->A09(Ljava/lang/Object;)V",
+            "invoke-static { v0 }, Lfixture/Checks;->A09(Ljava/lang/Object;)Z",
+            "const/4 v3, 0x0",
+        )) assertThrows(other, PatchException::class.java) { replaySpeedSite(fallingIntoRow(check = other), rowType, sponsored) }
     }
 
     private val tableType = "Lfixture/Strings;"
@@ -251,7 +268,7 @@ class ReplaySpeedShapesTest {
         val original = builder(state = askingTable("0x156"))
         val before = original.body()
         val context = PatchContexts.of(listOf(classOf(builderType, original), speedRow(), stringTable()))
-        context.offerReplaySpeed(sponsored)
+        offerReplaySpeed(sponsored)
         val after = context.mutableClassDefBy(builderType).methods.single().body()
         assertEquals(listOf(Opcode.IF_NEZ, Opcode.IF_NEZ, Opcode.INVOKE_STATIC_RANGE, Opcode.MOVE_RESULT, Opcode.IF_NEZ, Opcode.IF_EQZ),
             after.subList(10, 16).map { it.opcode })
@@ -261,7 +278,7 @@ class ReplaySpeedShapesTest {
         // Another entry of the table names something else, so there's no builder.
         val other = builder(state = askingTable("0x157"))
         val elsewhere = PatchContexts.of(listOf(classOf(builderType, other), speedRow(), stringTable()))
-        assertThrows(PatchException::class.java) { elsewhere.offerReplaySpeed(sponsored) }
+        assertThrows(PatchException::class.java) { offerReplaySpeed(sponsored) }
         assertEquals("a builder naming nothing changed", other.body().size,
             elsewhere.mutableClassDefBy(builderType).methods.single().body().size)
     }
@@ -284,17 +301,17 @@ class ReplaySpeedShapesTest {
             val count = original.body().size
             assertThrows(shape, PatchException::class.java) { replaySpeedSite(original, rowType, sponsored) }
             val context = PatchContexts.of(listOf(classOf(builderType, original), speedRow()))
-            assertThrows(shape, PatchException::class.java) { context.offerReplaySpeed(sponsored) }
+            assertThrows(shape, PatchException::class.java) { offerReplaySpeed(sponsored) }
             assertEquals("$shape changed", count, context.mutableClassDefBy(builderType).methods.single().body().size)
         }
 
         // No speed row class, or two builders.
-        assertThrows(PatchException::class.java) { PatchContexts.of(listOf(classOf(builderType, builder()))).offerReplaySpeed(sponsored) }
+        assertThrows(PatchException::class.java) { PatchContexts.of(listOf(classOf(builderType, builder()))).run { offerReplaySpeed(sponsored) } }
         val twice = PatchContexts.of(listOf(
             classOf(builderType, builder()),
             classOf("Lfixture/OtherMenu;", builder(owner = "Lfixture/OtherMenu;")),
             speedRow(),
         ))
-        assertThrows(PatchException::class.java) { twice.offerReplaySpeed(sponsored) }
+        assertThrows(PatchException::class.java) { offerReplaySpeed(sponsored) }
     }
 }

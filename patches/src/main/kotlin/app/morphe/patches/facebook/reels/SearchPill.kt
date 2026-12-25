@@ -6,11 +6,12 @@ package app.morphe.patches.facebook.reels
 
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.classDefByStrings
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.facebook.feed.holdsString
@@ -20,6 +21,7 @@ import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.requireLocals
 import app.morphe.util.classDefForEachReferencing
 import app.morphe.util.findMutableMethodOf
+import app.morphe.util.readOnly
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -104,33 +106,36 @@ internal fun isPillComponent(classDef: ClassDef, resolve: (MethodReference) -> M
     classDef.methods.any { it.name == "<clinit>" && namesString(it, ELEVATED_CTA, resolve) } &&
         classDef.methods.any { it.name == "render" && namesString(it, PIVOT_VIEW_TAG, resolve) }
 
+/** Facebook's empty answer: the no-argument [call] that gives it, and the type it's a constructor on ([made]), or null for a static. */
+internal class EmptyComponent(val call: MethodReference, val made: String?)
+
 /**
  * Facebook's empty answer in [builder]: the no-argument call that ends it, as its last three
  * instructions. 588 calls a static (call, move-result-object, return-object); 589 inlines that static
  * to the empty component's constructor (new-instance, invoke-direct of `<init>()V`, return-object),
- * and the constructor is the answer then. Null when the method ends neither way.
+ * and the constructor is the answer then. 591 inlines that constructor too, down to the one of the
+ * component class every builder answers with (arm64 LX/0UH8;->A01 makes a LX/0259; with LX/01IM;'s
+ * `<init>`). Null when the method ends none of those ways.
  */
-internal fun emptyComponentCall(builder: Method): MethodReference? {
+internal fun emptyComponentCall(builder: Method): EmptyComponent? {
     val code = builder.implementation?.instructions?.toList() ?: return null
     if (code.size < 3) return null
     val (first, second, ret) = code.takeLast(3)
     if (ret.opcode != Opcode.RETURN_OBJECT) return null
     if (first.opcode == Opcode.INVOKE_STATIC && second.opcode == Opcode.MOVE_RESULT_OBJECT) {
         val reference = (first as? ReferenceInstruction)?.reference as? MethodReference ?: return null
-        return reference.takeIf { it.parameterTypes.isEmpty() && it.returnType.startsWith("L") }
+        return reference.takeIf { it.parameterTypes.isEmpty() && it.returnType.startsWith("L") }?.let { EmptyComponent(it, null) }
     }
     if (first.opcode != Opcode.NEW_INSTANCE || second.opcode != Opcode.INVOKE_DIRECT) return null
     val made = (first as OneRegisterInstruction).registerA
     val type = ((first as ReferenceInstruction).reference as TypeReference).type
     val init = (second as ReferenceInstruction).reference as? MethodReference ?: return null
     val handed = second as FiveRegisterInstruction
-    if (init.definingClass != type || init.name != "<init>" || init.parameterTypes.isNotEmpty()) return null
+    if (init.definingClass != type && init.definingClass != builder.returnType) return null
+    if (init.name != "<init>" || init.parameterTypes.isNotEmpty()) return null
     if (handed.registerCount != 1 || handed.registerC != made || (ret as OneRegisterInstruction).registerA != made) return null
-    return init
+    return EmptyComponent(init, type)
 }
-
-/** Whether [this] empty answer is a constructor, made with new-instance, rather than a static call. */
-internal val MethodReference.constructsEmpty: Boolean get() = name == "<init>"
 
 /** Whether [method] is a static builder that does new-instance of [component] and ends in the empty answer. */
 internal fun isPillBuilder(method: Method, component: String): Boolean =
@@ -139,21 +144,21 @@ internal fun isPillBuilder(method: Method, component: String): Boolean =
             it.opcode == Opcode.NEW_INSTANCE && ((it as ReferenceInstruction).reference as? TypeReference)?.type == component
         } == true && emptyComponentCall(method) != null
 
-/** The invoke-static operand the hook writes for [this] call. */
+/** The operand the hook writes for [this] no-argument call. */
 internal fun MethodReference.asCall(): String = "$definingClass->$name()$returnType"
 
 /**
  * Asks the extension first thing and answers Facebook's own empty component when it says so. At
  * the first instruction no local holds anything yet, so v0 is free there.
  */
-internal fun MutableMethod.hidePillWhen(hook: String, empty: MethodReference) {
+internal fun MutableMethod.hidePillWhen(hook: String, empty: EmptyComponent) {
     requireLocals(PATCH, 1)
-    val answer = if (empty.constructsEmpty) {
-        "new-instance v0, ${empty.definingClass}\ninvoke-direct { v0 }, ${empty.definingClass}-><init>()V"
+    val answer = if (empty.made != null) {
+        "new-instance v0, ${empty.made}\ninvoke-direct { v0 }, ${empty.call.asCall()}"
     } else {
-        "invoke-static { }, ${empty.asCall()}\nmove-result-object v0"
+        "invoke-static { }, ${empty.call.asCall()}\nmove-result-object v0"
     }
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
             invoke-static { }, $hook
@@ -170,7 +175,7 @@ internal fun MutableMethod.hidePillWhen(hook: String, empty: MethodReference) {
  * Finds the pill component by its kept literals, then the one builder of it, and has the builder
  * answer Facebook's empty component while the switch is on. Refuses unless each step finds one.
  */
-internal fun BytecodePatchContext.hideSearchPill() {
+internal fun hideSearchPill() {
     // The tag may sit in a string table, so the classes naming the component read the tables they call.
     val resolve = { call: MethodReference -> classDefByOrNull(call.definingClass)?.let { resolveStatic(it, call) } }
     val components = classDefByStrings(ELEVATED_CTA, StringComparisonType.EQUALS)
@@ -209,7 +214,7 @@ internal fun Instruction.isCallTo(target: Method): Boolean {
 
 /** Whether [method] calls [builder]. */
 internal fun callsBuilder(method: Method, builder: Method): Boolean =
-    method.implementation?.instructions?.any { it.isCallTo(builder) } == true
+    method.readOnly().implementation?.instructions?.any { it.isCallTo(builder) } == true
 
 /** Whether [other] takes a [SEARCH_PROMPT_PARAM] and [caller] is what calls it. */
 internal fun takesPromptFrom(other: Method, caller: Method): Boolean =
@@ -231,7 +236,7 @@ internal fun promptReads(method: Method): List<Int> =
  * Only the reading caller hands it one, from the register the hook answers, so it's let through when
  * it takes the prompt and the reading caller calls it.
  */
-internal fun BytecodePatchContext.hideCommentSearchPill() {
+internal fun hideCommentSearchPill() {
     val builders = classDefByStrings(COMMENT_PIVOT, StringComparisonType.EQUALS)
         .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
         .flatMap { classDef -> classDef.methods.filter(::isCommentPillBuilder) }
@@ -327,7 +332,7 @@ internal fun MutableMethod.handPartFirst(index: Int) {
  * each part go through the extension on its way in. Without a method holding both tags, takes
  * 586's shape ([hideSearchBarParts]). Refuses unless each step finds exactly one.
  */
-internal fun BytecodePatchContext.hideSearchBar() {
+internal fun hideSearchBar() {
     val headers = classDefByStrings(SEARCH_BAR_SEND, StringComparisonType.EQUALS)
         .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
         .flatMap { classDef -> classDef.methods.filter(::isSearchBarHeader) }
@@ -353,7 +358,7 @@ internal fun BytecodePatchContext.hideSearchBar() {
  * method there (590), every method anywhere that asks both is a header and takes the hooks. Refuses
  * unless each wrapper is found once and each header adds both answers the same way.
  */
-internal fun BytecodePatchContext.hideSearchBarParts() {
+internal fun hideSearchBarParts() {
     val wrappers = listOf(SEARCH_BAR, SEARCH_BAR_SEND).map { literal ->
         val found = classDefByStrings(literal, StringComparisonType.EQUALS)
             .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }

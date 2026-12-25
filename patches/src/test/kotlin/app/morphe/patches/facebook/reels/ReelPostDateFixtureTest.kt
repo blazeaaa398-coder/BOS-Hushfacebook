@@ -33,7 +33,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -51,7 +50,7 @@ class ReelPostDateFixtureTest {
     private fun Method.code() = implementation!!.instructions.toList()
 
     /** How many ways jump to the reel footer's ticker label: 589 builds one ticker for two attribution kinds. */
-    private val tickerJumps = mapOf("589.0.0.103.55" to 1, "590.1.0.55.111" to 1)
+    private val tickerJumps = mapOf("589.0.0.103.55" to 1, "591.1.0.61.56" to 1)
 
     /** The reel footer's builder in [bundle], the one method reading the reason-alone flag. */
     private fun footerOf(bundle: File): Method =
@@ -72,6 +71,16 @@ class ReelPostDateFixtureTest {
         return fromFooter!!
     }
 
+    /**
+     * The classes the soundtrack's ticker label is looked for in: [helper]'s own, those holding the
+     * soundtrack's type name, where 590 moved it, and those asking a string table for it, 591's way.
+     */
+    private fun soundClasses(bundle: File, helper: MethodReference): List<ClassDef> {
+        val asking = FixtureDex.methodsNaming(bundle, SOUNDTRACK_CHIP).map { it.definingClass }.toSet()
+        return (FixtureDex.classes(bundle, asking + helper.definingClass).values + FixtureDex.classesHolding(bundle, SOUNDTRACK_CHIP))
+            .distinctBy { it.type }
+    }
+
     /** Whether [version] is a build with no post date line under a reel's author: 590 dropped it. */
     private fun dropsAuthorLine(version: String) = version.substringBefore('.').toInt() >= 590
 
@@ -87,20 +96,20 @@ class ReelPostDateFixtureTest {
                 val helpers = FixtureDex.methodsWhere(bundle, { true }, ::isReelPostDate)
                 assertEquals("$name: post date helpers", if (dropsAuthorLine(version)) 0 else 1, helpers.size)
                 assertThrows("$name: no helper and no footer must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(emptyList()).showReelPostDate()
+                    PatchContexts.of(emptyList()).run { showReelPostDate() }
                 }
                 val storyType = storyTypeOf(bundle)
                 if (helpers.isEmpty()) {
                     // 590 draws no line under the author: nothing is hooked for it, the patch says so, and
                     // the story type comes from the footer's labels.
-                    val line = PatchContexts.of(FixtureDex.classesHolding(bundle, REASON_ALONE_FLAG)).showReelPostDate()
+                    val line = PatchContexts.of(FixtureDex.classesHolding(bundle, REASON_ALONE_FLAG)).run { showReelPostDate() }
                     assertEquals("$name: the footer's story type, with no line under the author", ReelPostDateLine(storyType, false), line)
                 } else {
                     val helper = helpers.single()
                     val classes = FixtureDex.classes(bundle, setOf(helper.definingClass)).values.toList()
                     val context = PatchContexts.of(classes)
                     assertEquals("$name: the story type is the helper's second parameter, with a line under the author",
-                        ReelPostDateLine(helper.parameterTypes[1].toString(), true), context.showReelPostDate())
+                        ReelPostDateLine(helper.parameterTypes[1].toString(), true), showReelPostDate())
                     val patched = context.mutableClassDefBy(helper.definingClass).methods.single {
                         it.name == helper.name &&
                             it.parameterTypes.map(CharSequence::toString) == helper.parameterTypes.map(CharSequence::toString)
@@ -185,7 +194,7 @@ class ReelPostDateFixtureTest {
                 val story = audioLineStory(render, join + 2, storyType)
                 assertNotNull("$name: the render holds the story where it joins the song", story)
                 assertThrows("$name: no render must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(emptyList()).reelsTabAudioLine()
+                    PatchContexts.of(emptyList()).run { reelsTabAudioLine() }
                 }
                 // #490: the hide gets the reel's story from the one field of the render's own the song's story comes from.
                 val field = storyField(render, storyType)
@@ -194,7 +203,7 @@ class ReelPostDateFixtureTest {
                 assertEquals("$name: the story the song gets is that field's", story, (render.code()[fieldRead] as TwoRegisterInstruction).registerA)
                 // In the patch's order: the hide's early return goes in first, and the date still finds its join.
                 val audio = PatchContexts.of(chipHolders)
-                val audioLine = audio.reelsTabAudioLine()
+                val audioLine = reelsTabAudioLine()
                 audioLine.returnNullWhenStory(HIDE_AUDIO_LINE, field)
                 dateReelsTabAudioLine(audioLine, storyType)
                 val dated = audio.mutableClassDefBy(render.definingClass).methods.single {
@@ -254,10 +263,10 @@ class ReelPostDateFixtureTest {
                 assertEquals("$name: footers reading the flag", 1, builders.size)
                 val builder = builders.single()
                 assertThrows("$name: no footer must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(emptyList()).keepPostDateBesideReason()
+                    PatchContexts.of(emptyList()).run { keepPostDateBesideReason() }
                 }
                 val context = PatchContexts.of(holders)
-                context.keepPostDateBesideReason()
+                keepPostDateBesideReason()
                 val original = builder.code()
                 val read = reasonAloneRead(builder)
                 val flag = (original[read] as OneRegisterInstruction).registerA
@@ -323,7 +332,7 @@ class ReelPostDateFixtureTest {
                 val holders = FixtureDex.classesHolding(bundle, REASON_ALONE_FLAG)
                 val builder = holders.flatMap { owner -> owner.methods.filter { reasonAloneRead(it) >= 0 } }.single()
                 assertThrows("$name: no footer must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(emptyList()).slotNewForYou()
+                    PatchContexts.of(emptyList()).run { slotNewForYou() }
                 }
                 val original = builder.code()
                 val positioned = original.indices.filter {
@@ -355,7 +364,7 @@ class ReelPostDateFixtureTest {
                 assertTrue("$name: the builder has positioned adds of its own too", positioned.size > serverPlaced.size)
                 assertEquals("$name: the finder", serverPlaced, newForYouInserts(builder) { type -> helpers.firstOrNull { it.type == type } })
                 val context = PatchContexts.of((holders + helpers).distinctBy { it.type })
-                context.slotNewForYou()
+                slotNewForYou()
                 val patched = context.mutableClassDefBy(builder.definingClass).methods.single {
                     it.name == builder.name &&
                         it.parameterTypes.map(CharSequence::toString) == builder.parameterTypes.map(CharSequence::toString)
@@ -408,11 +417,7 @@ class ReelPostDateFixtureTest {
                     val call = (it as? ReferenceInstruction)?.reference as? MethodReference
                     helper != null && call?.definingClass == helper.definingClass && call.name == helper.name
                 })
-                val spans = original.indices.filter {
-                    val call = (original[it] as? ReferenceInstruction)?.reference as? MethodReference
-                    original[it].opcode == Opcode.INVOKE_DIRECT && call?.name == "<init>" &&
-                        call.parameterTypes.map(CharSequence::toString).drop(1) == listOf("Ljava/lang/CharSequence;", "Ljava/lang/Integer;")
-                }
+                val spans = original.indices.filter { buildsNameSpan(original[it]) }
                 assertEquals("$name: a name span on each of two ways", 2, spans.size)
                 val nameAt = groupPosterName(render)
                 val nameRegister = (original[nameAt] as OneRegisterInstruction).registerA
@@ -425,10 +430,10 @@ class ReelPostDateFixtureTest {
                 val story = storyHeld(render, nameAt + 1, storyType)
                 assertNotNull("$name: the render holds the story where it names the poster", story)
                 assertThrows("$name: no row must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(emptyList()).dateGroupPoster(storyType)
+                    PatchContexts.of(emptyList()).run { dateGroupPoster(storyType) }
                 }
                 val context = PatchContexts.of(holders)
-                context.dateGroupPoster(storyType)
+                dateGroupPoster(storyType)
                 val patched = context.mutableClassDefBy(render.definingClass).methods.single {
                     it.name == render.name &&
                         it.parameterTypes.map(CharSequence::toString) == render.parameterTypes.map(CharSequence::toString)
@@ -495,21 +500,19 @@ class ReelPostDateFixtureTest {
                 assertEquals("$name: ways that jump to the ticker", tickerJumps.getValue(version), jumpsInto(footer, ticker!!.first))
                 val story = audioLineStory(footer, ticker!!.first, storyType)
                 assertNotNull("$name: the footer holds the story where it builds the label", story)
-                // 590 moved the soundtrack's ticker label out of the helper's class, so the patch also
-                // looks among the classes that load the soundtrack's type name.
-                val helperClasses = (FixtureDex.classes(bundle, setOf(helper.definingClass)).values.toList() +
-                    FixtureDex.classesHolding(bundle, SOUNDTRACK_CHIP)).distinctBy { it.type }
-                val soundtracks = PatchContexts.of(helperClasses).soundtrackTickers(helper, storyType)
+                val helperClasses = soundClasses(bundle, helper)
+                val soundtracks = PatchContexts.of(helperClasses).run { soundtrackTickers(helper, storyType) }
                 assertEquals("$name: soundtrack ticker labels", 1, soundtracks.size)
                 val soundtrack = soundtracks.single()
-                assertTrue("$name: the second helper is the soundtrack's", soundtrack.code().any {
-                    ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == "XFBFBShortsSoundtrackTitle"
+                val tables = helperClasses.associateBy { it.type }
+                assertTrue("$name: the second helper is the soundtrack's", namesString(soundtrack, "XFBFBShortsSoundtrackTitle") { called ->
+                    tables[called.definingClass]?.let { resolveStatic(it, called) }
                 })
                 assertThrows("$name: no footer must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(emptyList()).dateSoundLabels(storyType)
+                    PatchContexts.of(emptyList()).run { dateSoundLabels(storyType) }
                 }
                 val context = PatchContexts.of((holders + helperClasses).distinctBy { it.type })
-                context.dateSoundLabels(storyType)
+                dateSoundLabels(storyType)
 
                 val patchedFooter = context.mutableClassDefBy(footer.definingClass).methods.single {
                     it.name == footer.name &&
@@ -678,7 +681,7 @@ class ReelPostDateFixtureTest {
                 assertEquals("$name: of the render's own class", render.definingClass,
                     ((read as ReferenceInstruction).reference as FieldReference).definingClass)
                 val audio = PatchContexts.of(chipHolders)
-                val audioLine = audio.reelsTabAudioLine()
+                val audioLine = reelsTabAudioLine()
                 val other = audio.mutableClassDefBy(render.definingClass).methods.first { audioLineChip(it) < 0 && it.implementation != null }
                 assertThrows("$name: a method with no chip must refuse the patch", PatchException::class.java) {
                     stillAudioLine(other)
@@ -738,7 +741,7 @@ class ReelPostDateFixtureTest {
                     // refuses it, and Clean up Reels leaves it out, while the footer's other hooks go in below.
                     assertTrue("$name: only 590 on has no post date helper", dropsAuthorLine(version))
                     assertThrows("$name: a footer without the date helper must refuse the patch", PatchException::class.java) {
-                        PatchContexts.of(holders).holdFooterOnDate()
+                        PatchContexts.of(holders).run { holdFooterOnDate() }
                     }
                 } else {
                     assertTrue("$name: the footer asks the post date helper for its row", asked.isNotEmpty())
@@ -749,13 +752,13 @@ class ReelPostDateFixtureTest {
                     assertEquals("$name: whose third parameter is the rows", "Ljava/util/List;", flipperInit.parameterTypes[2].toString())
                     val list = original[flipper].namedRegisters()[3]
                     assertThrows("$name: no footer must refuse the patch", PatchException::class.java) {
-                        PatchContexts.of(emptyList()).holdFooterOnDate()
+                        PatchContexts.of(emptyList()).run { holdFooterOnDate() }
                     }
                     assertThrows("$name: a footer without the date helper must refuse the patch", PatchException::class.java) {
-                        PatchContexts.of(holders).holdFooterOnDate()
+                        PatchContexts.of(holders).run { holdFooterOnDate() }
                     }
                     val alone = PatchContexts.of(holders + dateClasses)
-                    alone.holdFooterOnDate()
+                    holdFooterOnDate()
                     val patched = patchedOf(alone, footer)
                     val kept = patched.calling(FOOTER_DATE_ROW)
                     assertEquals("$name: one date row hook for each time the helper is asked", asked.size, kept.size)
@@ -789,17 +792,17 @@ class ReelPostDateFixtureTest {
                 val storyType = storyTypeOf(bundle)
                 val call = subtitleLabelCall(footer, storyType)
                 val soundHelper = (original[call] as ReferenceInstruction).reference as MethodReference
-                val soundClasses = FixtureDex.classes(bundle, setOf(soundHelper.definingClass)).values.toList() + FixtureDex.classesHolding(bundle, SOUNDTRACK_CHIP)
+                val soundClasses = soundClasses(bundle, soundHelper)
                 // 588's Android 9 build reads New for you's place through a static (Object, long) int helper elsewhere.
                 val outlined = original.mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }.filter {
                     it.returnType == "I" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;", "J")
                 }.map { it.definingClass }.toSet()
                 val configHelpers = FixtureDex.classes(bundle, outlined).values.toList()
                 val all = PatchContexts.of((holders + dateClasses + soundClasses + configHelpers).distinctBy { it.type })
-                all.keepPostDateBesideReason()
-                if (helper != null) all.holdFooterOnDate()
-                all.dateSoundLabels(storyType)
-                all.slotNewForYou()
+                keepPostDateBesideReason()
+                if (helper != null) holdFooterOnDate()
+                dateSoundLabels(storyType)
+                slotNewForYou()
                 val together = patchedOf(all, footer)
                 assertEquals("$name: the reason-alone hook", 1, together.calling(REASON_ALONE).size)
                 assertEquals("$name: the date row hooks", asked.size, together.calling(FOOTER_DATE_ROW).size)
@@ -836,10 +839,10 @@ class ReelPostDateFixtureTest {
                 val render = renders.single()
                 assertEquals("$name: two caption date rows", 2, rowsOf(render).size)
                 assertThrows("$name: no caption render must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(emptyList()).dropCaptionDate()
+                    PatchContexts.of(emptyList()).run { dropCaptionDate() }
                 }
                 val context = PatchContexts.of(classes)
-                context.dropCaptionDate()
+                dropCaptionDate()
                 val patched = patchedOf(context, render)
                 val hooks = patched.calling(CAPTION_DATE_SHOWS)
                 assertEquals("$name: one hook for each caption date row", 2, hooks.size)
@@ -963,7 +966,7 @@ class ReelPostDateFixtureTest {
                 assertEquals("$name: one class of caption date row", 1, types.size)
                 val rows = FixtureDex.classes(bundle, types).values.toList()
                 assertThrows("$name: a date row's class missing must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(classes).wordCaptionDates()
+                    PatchContexts.of(classes).run { wordCaptionDates() }
                 }
                 val method = rows.single().methods.single { captionDateFormat(it) >= 0 }
                 val at = captionDateFormat(method)
@@ -978,7 +981,7 @@ class ReelPostDateFixtureTest {
                 val liveness = RegisterLiveness.of(method)
 
                 val context = PatchContexts.of((classes + rows).distinctBy { it.type })
-                context.wordCaptionDates()
+                wordCaptionDates()
                 val patched = patchedOf(context, method)
                 val hook = patched.calling(CAPTION_DATE_TEXT).single()
                 assertEquals("$name: the hook right after the words and their copy", at + 4, hook)

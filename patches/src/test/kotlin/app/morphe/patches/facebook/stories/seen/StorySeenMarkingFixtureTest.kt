@@ -66,11 +66,11 @@ class StorySeenMarkingFixtureTest {
 
     /**
      * Whether onDataChanged moves the viewer on a copy of `this` rather than `this` itself, per build:
-     * 590 (arm64 `LX/0C8s;->A0J`, read 2026-12-12) copies it into a local first thing.
+     * 590 (arm64 `LX/0C8s;->A0J`, read 2026-12-12) copied it into a local first thing, 591 doesn't.
      */
     private val movesOnCopy = mapOf(
         "589.0.0.103.55" to false,
-        "590.1.0.55.111" to true,
+        "591.1.0.61.56" to false,
     )
 
     @Test
@@ -152,7 +152,7 @@ class StorySeenMarkingFixtureTest {
 
         // The same, found the way the patch finds it, from the classes involved.
         val context = PatchContexts.of((sources + classes.values).distinctBy { it.type })
-        val marking = context.seenMarking()
+        val marking = seenMarking()
         assertEquals("$name: the patch's publisher", publisher, marking.publisher)
         assertEquals("$name: the patch's cards", buckets!!.cards.name, marking.buckets.cards.name)
         assertEquals("$name: the patch's answer", buckets.hasUnwatched.name, marking.buckets.hasUnwatched.name)
@@ -406,6 +406,12 @@ class StorySeenMarkingFixtureTest {
             call("consistency", listOf(obj), obj), call("factory", listOf(stringType), obj),
             call("setId", listOf(obj, stringType), "V"), call("setFlag", listOf(stringType, "Z"), obj), call("build", emptyList(), obj),
         ))
+        val picture = stubs("ownerPictureOf", obj, listOf(obj, "I")).implementation!!.instructions.toList()
+        assertEquals("$name: the profile picture URI", listOf(ownerKey, treeFieldKey("profile_picture"), treeFieldKey("uri")),
+            listOf(3, 8, 13).map { (picture[it] as NarrowLiteralInstruction).narrowLiteral })
+        assertEquals("$name: follow both trees before reading the URI",
+            listOf("$TREE_JNI->getTree(I)$TREE", "$TREE_JNI->getTree(I)$TREE", "$TREE_JNI->getString(I)$stringType"),
+            listOf(4, 9, 14).map { picture[it].call!!.smali() })
         val filled = stubs("ownerIdOf", obj, listOf(obj, "I")).implementation!!.instructions.toList()
         assertEquals(
             "$name: the owner stub's reads",

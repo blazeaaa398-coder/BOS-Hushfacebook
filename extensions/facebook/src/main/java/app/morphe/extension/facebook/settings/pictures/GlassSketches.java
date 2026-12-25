@@ -72,6 +72,26 @@ final class GlassSketches {
         p.navigationBar(false);
     }
 
+    /** A tap opening Home, then a finger slid along the tab bar to the fourth tab, which opened on the way. */
+    static void slideTabBar(Phone p, boolean on) {
+        p.statusBar(false);
+        p.topBar(STATUS);
+        p.feed(STATUS + TOP_BAR + 1, TABS);
+        p.rect(0, TABS, WIDTH, HEIGHT - NAVIGATION, 0, p.bar);
+        float slot = WIDTH / 6f;
+        float middle = TABS + TAB_BAR / 2f;
+        int reached = on ? 3 : 0;
+        if (on) {
+            // The finger's path from Home along the bar.
+            p.rect(slot * 0.5f, middle + 4, slot * (reached + 0.5f), middle + 5, 0.5f,
+                    (p.accent & 0x00ffffff) | 0x80000000);
+        }
+        p.tabs(0, WIDTH, middle, Phone.ALL_TABS, p.line, reached, p.accent);
+        p.rect(slot * reached + 2, TABS + TAB_BAR - 1, slot * (reached + 1) - 2, TABS + TAB_BAR, 0, p.accent);
+        p.circle(slot * (reached + 0.5f), middle + 4.5f, 2.5f, (p.accent & 0x00ffffff) | 0x90000000);
+        p.navigationBar(false);
+    }
+
     /** Solid top and tab bars, then see-through ones with the feed under them. */
     static void seeThroughBars(Phone p, boolean on) {
         p.statusBar(false);
@@ -139,6 +159,15 @@ final class GlassSketches {
         p.topBar(top);
         p.tabBar(top + TOP_BAR, false);
         p.feed(top + TOP_BAR + TAB_BAR + 2, HEIGHT);
+    }
+
+    /** With the status bar hidden, a reel up under the camera, then stopping below it. */
+    static void reelsBelowCamera(Phone p, boolean on) {
+        float top = on ? STATUS : 0;
+        p.rect(0, 0, WIDTH, HEIGHT, 0, 0xFF000000);
+        p.rect(0, top, WIDTH, HEIGHT, 0, p.accent);
+        // The camera's punch hole.
+        p.rect(WIDTH / 2f - 4, STATUS / 2f - 4, WIDTH / 2f + 4, STATUS / 2f + 4, 4, 0xFF3A3B3C);
     }
 
     /** The Reels tab's bars dark in light mode, then light like the other tabs. */

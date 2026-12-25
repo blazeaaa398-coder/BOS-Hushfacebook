@@ -39,8 +39,9 @@ import java.util.Map;
  *
  * <p>A fourth, in {@link #OWNERS_FILE}, keeps whose stories were watched to the end by the owner's
  * id, a person's or a Page's, with the newest story then, so the ring around their picture on
- * their profile and in search can show as watched too (#666). Those rings carry the owner's id and
- * nothing of the bucket. Each is kept a day, a story's life.
+ * their profile and in search can show as watched too (#666). The bucket's id goes in beside it,
+ * since a search result's ring knows the story bucket a tap opens and not always the owner. Each
+ * is kept a day, a story's life.
  */
 final class SeenBuckets {
     /** The preferences file, in Facebook's own preferences folder. Only this class writes it. */
@@ -132,6 +133,21 @@ final class SeenBuckets {
             edit.remove(gone);
         }
         edit.apply();
+    }
+
+    /** Only Search uses a photo as a key. Drop old pictures too when someone posts again. */
+    static final String PICTURE_PREFIX = "photo:";
+
+    synchronized void forgetPicturesFor(@Nullable String story, long now) {
+        if (story == null) return;
+        load(now);
+        Iterator<Map.Entry<String, Entry>> entries = buckets.entrySet().iterator();
+        while (entries.hasNext()) {
+            Map.Entry<String, Entry> entry = entries.next();
+            if (!entry.getKey().startsWith(PICTURE_PREFIX) || !story.equals(entry.getValue().newestStory)) continue;
+            store.edit().remove(entry.getKey()).apply();
+            entries.remove();
+        }
     }
 
     /** Forgets [bucketId]. */

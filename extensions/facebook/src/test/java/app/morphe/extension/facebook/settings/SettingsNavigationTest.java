@@ -18,6 +18,7 @@ import android.content.pm.SigningInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Process;
+import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceCategory;
 import android.preference.SwitchPreference;
@@ -186,6 +187,46 @@ public class SettingsNavigationTest {
         shown.onBackPressed();
         ShadowLooper.idleMainLooper();
         assertFalse("Back with every section folded left the settings open", shown.isShowing());
+    }
+
+    /**
+     * #691: Got it takes the About your account card away for good, and a row after Switches Meta
+     * can see brings it back. Nothing in the settings could before (the S22, 2026-12-18).
+     */
+    @Test public void aDismissedAccountCardComesBackFromARowAtTheEndOfTheMainPage() {
+        View notice = dialog.getView().findViewWithTag(RiskNotice.TAG);
+        assertEquals(View.VISIBLE, notice.getVisibility());
+        assertFalse("the row shows with the card there", contains("action_show_account_card"));
+        assertTrue(notice.findViewWithTag(RiskNotice.GOT_IT).performClick());
+        ShadowLooper.idleMainLooper();
+        assertEquals(View.GONE, notice.getVisibility());
+        assertTrue("no row brings the card back", contains("action_show_account_card"));
+        assertEquals("the row isn't right after Switches Meta can see", position(MetaSeesScreen.ROW) + 1,
+                position("action_show_account_card"));
+
+        tap("action_show_account_card");
+        assertEquals("the card didn't come back", View.VISIBLE, notice.getVisibility());
+        assertFalse("Got it is still saved", RiskNotice.dismissed(dialog.getContext()));
+        assertFalse("the row stayed with the card back", contains("action_show_account_card"));
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void bringingTheCardBackFromTheBottomRevealsTheHeaderToo() {
+        HeaderColumn column = (HeaderColumn) dialog.getView();
+        View notice = column.findViewWithTag(RiskNotice.TAG);
+        assertTrue(notice.findViewWithTag(RiskNotice.GOT_IT).performClick());
+        ShadowLooper.idleMainLooper();
+        layout(column);
+        list().setSelection(position("action_show_account_card"));
+        layout(column);
+        column.collapse();
+        assertTrue(column.getScrollY() > 0);
+
+        tap("action_show_account_card");
+        layout(column);
+        assertTrue(HeaderColumn.atTop(list()));
+        assertEquals("Privacy still covers the restored card", 0, column.getScrollY());
+        assertTrue(shownTop(notice) >= column.pinnedBottom());
     }
 
     /** The list view shows every section open at once, so Back there leaves as before (#604). */
@@ -1366,6 +1407,8 @@ public class SettingsNavigationTest {
                 {String.valueOf(SwitchLabels.title(Settings.TOP_TAB_BAR)), TabBarChoices.POSITION_ROW},
                 {String.valueOf(SwitchLabels.title(Settings.TAB_BAR_SCROLL_AWAY)), TabBarChoices.SCROLLING_ROW},
                 {String.valueOf(SwitchLabels.title(Settings.KEEP_TAB_BAR)), TabBarChoices.SCROLLING_ROW},
+                {"AI posts in groups", PostPlaces.AI.rowKey},
+                {"Your words in search results", PostPlaces.WORDS.rowKey},
                 {"Troubleshooting", Settings.SAVE_CRASH_FILE.key}};
         for (String[] search : searches) {
             findSearch(dialog.getView()).setText(search[0]);
@@ -1833,7 +1876,8 @@ public class SettingsNavigationTest {
         // patch, so every build has them. Save crashes to Downloads moved to Troubleshooting under Pause,
         // backup and diagnostics.
         List<String> expected = new ArrayList<>(Arrays.asList("Lock Facebook", "Lock after",
-                "Close Facebook when you leave it", "Hide pictures on the Blocked list", "In-app proxy"));
+                "Close Facebook when you leave it", "Hide pictures on the Blocked list", "Count blocked accounts",
+                "Review sent requests", "In-app proxy"));
         expected.addAll(ADS_MAP);
         assertEquals(expected, categoryTitles("Privacy"));
 
@@ -2577,6 +2621,29 @@ public class SettingsNavigationTest {
         recreate();
         page.navigation.navigate("Search");
         assertNull("a build without the patch", page.findPreference(Settings.SORT_GROUP_SEARCH.key));
+    }
+
+    /** D#763: News feed has the switch and the order it works with, Facebook's until one is picked, only with the patch in. */
+    @Test
+    public void theNewsFeedPageHasTheGroupOrderAndItsSwitch() {
+        page.navigation.navigate("News feed");
+        Preference toggle = page.findPreference(Settings.DEFAULT_GROUP_ORDER.key);
+        assertNotNull("the group order switch", toggle);
+        assertEquals("Default group order", toggle.getTitle().toString());
+        assertFalse("off by default", ((SwitchPreference) toggle).isChecked());
+        ListPreference order = (ListPreference) page.findPreference(Settings.GROUP_ORDER.key);
+        assertNotNull("the order", order);
+        assertEquals(Arrays.asList("Facebook's choice", "Most relevant", "Recent activity", "New posts"),
+                Arrays.asList(order.getEntries()));
+        assertEquals("Groups open in the order Facebook picks.", order.getSummary().toString());
+        order.setValue("NEW_POSTS");
+        assertEquals("Groups open sorted by New posts, where the group offers it.", order.getSummary().toString());
+
+        PatchFamily.inBuildForTests.remove(PatchFamily.DEFAULT_GROUP_ORDER);
+        recreate();
+        page.navigation.navigate("News feed");
+        assertNull("a build without the patch", page.findPreference(Settings.DEFAULT_GROUP_ORDER.key));
+        assertNull("a build without the patch", page.findPreference(Settings.GROUP_ORDER.key));
     }
 
     private void recreate() {

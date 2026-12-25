@@ -5,8 +5,10 @@
 package app.morphe.patches.facebook.layout.theme
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.mutableClassDefByOrNull
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
@@ -33,8 +35,18 @@ internal const val REACT_BASE_VIEW_MANAGER = "Lcom/facebook/react/uimanager/Base
 /** The border colours of React's plain views. */
 internal const val REACT_VIEW_MANAGER = "Lcom/facebook/react/views/view/ReactViewManager;"
 
-/** React's image view, whose tint colours icons such as Marketplace's location pin. */
-internal const val REACT_IMAGE_MANAGER = "Lcom/facebook/fresco/vito/rn/ReactVitoImageManager;"
+/**
+ * React Native's image manager on Fresco Vito, a kept name, newest first: 591 moved it from Fresco's
+ * package to React's with its setters as they were. It draws every photo on a Marketplace listing,
+ * and its tint colours icons such as Marketplace's location pin. A build has one of them.
+ */
+internal val REACT_IMAGE_MANAGERS = listOf(
+    "Lcom/facebook/react/views/image/vito/ReactVitoImageManager;",
+    "Lcom/facebook/fresco/vito/rn/ReactVitoImageManager;",
+)
+
+/** This build's image manager ([REACT_IMAGE_MANAGERS]), or null where it has neither. */
+internal fun reactImageManager(): ClassDef? = REACT_IMAGE_MANAGERS.firstNotNullOfOrNull { classDefByOrNull(it) }
 
 /** React's text view manager, which hands each text's spans to a callback of its own interface. */
 internal const val REACT_TEXT_MANAGER = "Lcom/facebook/react/views/text/PreparedLayoutTextViewManager;"
@@ -52,14 +64,14 @@ private const val INTEGER = "Ljava/lang/Integer;"
  * second call finds the hooks in place and leaves them, and ReactColours decides at runtime which
  * themes are in the build.
  */
-internal fun BytecodePatchContext.hookReactColours() {
+internal fun hookReactColours() {
     val background = reactMethod(REACT_BASE_VIEW_MANAGER, "setBackgroundColor") { it == listOf("Landroid/view/View;", "I") }
     if (background.implementation!!.instructions.any { it.referenceText()?.startsWith(REACT_COLOURS) == true }) return
 
     background.passThrough(1, "invoke-static/range", "move-result", "$REACT_COLOURS->background(I)I")
     reactMethod(REACT_VIEW_MANAGER, "setBorderColor") { it.size == 3 && it[1] == "I" && it[2] == INTEGER }
         .passThrough(2, "invoke-static/range", "move-result-object", "$REACT_COLOURS->colour($INTEGER)$INTEGER")
-    reactMethod(REACT_IMAGE_MANAGER, "setTintColor") { it.size == 2 && it[1] == INTEGER }
+    reactMethod(reactImageManager()?.type ?: REACT_IMAGE_MANAGERS.first(), "setTintColor") { it.size == 2 && it[1] == INTEGER }
         .passThrough(1, "invoke-static/range", "move-result-object", "$REACT_COLOURS->colour($INTEGER)$INTEGER")
 
     val span = reactTextSpan()
@@ -110,7 +122,7 @@ internal fun BytecodePatchContext.hookReactColours() {
 }
 
 /** [name] on [type], the one whose parameter types [matches] allows. */
-private fun BytecodePatchContext.reactMethod(type: String, name: String, matches: (List<String>) -> Boolean): MutableMethod =
+private fun reactMethod(type: String, name: String, matches: (List<String>) -> Boolean): MutableMethod =
     mutableClassDefByOrNull(type)?.methods
         ?.singleOrNull { it.name == name && it.implementation != null && matches(it.parameterTypes.map(CharSequence::toString)) }
         ?: throw PatchException("This build has no React $type->$name to theme")
@@ -135,7 +147,7 @@ private fun MutableMethod.passThrough(index: Int, invoke: String, moveResult: St
  * React's own whose updateDrawState hands an int field of its own to the paint's setColor
  * ([paintColourCall]); its background colour sibling writes the paint's bgColor instead.
  */
-internal fun BytecodePatchContext.reactTextSpan(): String {
+internal fun reactTextSpan(): String {
     val (callback, builders) = reactTextBuilders()
     val spans = builders.flatMap { builder ->
         builder.implementation?.instructions?.toList().orEmpty()
@@ -179,7 +191,7 @@ internal fun paintColourCall(span: String, draw: Method): Int? {
  * `(Spannable)V` method), and React's static builders that take it and return the Spannable they
  * built: what Fabric both measures and draws.
  */
-internal fun BytecodePatchContext.reactTextBuilders(): Pair<String, List<Method>> {
+internal fun reactTextBuilders(): Pair<String, List<Method>> {
     val manager = classDefByOrNull(REACT_TEXT_MANAGER) ?: throw PatchException("This build has no $REACT_TEXT_MANAGER")
     val callback = manager.interfaces.singleOrNull { type ->
         classDefByOrNull(type)?.methods?.toList()?.let { methods ->

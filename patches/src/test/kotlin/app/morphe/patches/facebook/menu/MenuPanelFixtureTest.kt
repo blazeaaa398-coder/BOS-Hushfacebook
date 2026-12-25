@@ -41,8 +41,8 @@ class MenuPanelFixtureTest {
         "585.0.0.47.54" to 0x101019f0058167fL,
         "586.0.0.52.53" to 0x101019f005816c8L,
         "589.0.0.103.55" to 0x1010196005816e1L,
-        // 590's panel setup (arm64 `LX/025z;->A02`) and factory, read 2026-12-13.
-        "590.1.0.55.111" to 0x1010195005816e6L,
+        // 591's panel setup (arm64 `LX/01rq;->A04`), read 2026-12-21.
+        "591.1.0.61.56" to 0x1010194005816f6L,
     )
 
     /** The flag [bundle]'s build asks, by the version in its name. */
@@ -74,7 +74,7 @@ class MenuPanelFixtureTest {
                 }
             }.toSet())
             val context = PatchContexts.of((classes + helpers.values).distinctBy { it.type })
-            val setups = context.menuPanelSetups()
+            val setups = menuPanelSetups()
             assertEquals("$name: methods setting the panel up ${setups.map { "${it.definingClass}->${it.name}" }}", 1, setups.size)
             val method = setups.single()
             val code = method.code()
@@ -88,7 +88,7 @@ class MenuPanelFixtureTest {
                 bloksPanelFlag(name) in flag)
             val register = (code[answer] as OneRegisterInstruction).registerA
 
-            context.askAboutBloksPanel()
+            askAboutBloksPanel()
             val patched = context.mutableClassDefBy(method.definingClass).methods
                 .single { patchedMethod ->
                     patchedMethod.name == method.name &&
@@ -125,7 +125,7 @@ class MenuPanelFixtureTest {
         for (bundle in bundles) {
             val name = bundle.name
             val context = PatchContexts.of(FixtureDex.classes(bundle, setOf(MENU_FACTORY)).values.toList())
-            val method = context.menuPageFactory()
+            val method = menuPageFactory()
             assertNotNull("$name: no $MENU_FACTORY->$CREATE_FRAGMENT", method)
             val code = method!!.code()
             val answer = bloksMenuPageAnswer(method)
@@ -137,7 +137,7 @@ class MenuPanelFixtureTest {
                 bloksPanelFlag(name) in flag)
             val register = (code[answer] as OneRegisterInstruction).registerA
 
-            context.askAboutBloksMenuPage()
+            askAboutBloksMenuPage()
             val patched = context.mutableClassDefBy(MENU_FACTORY).methods.single { it.name == CREATE_FRAGMENT }.code()
             assertEquals("$name: two instructions added", code.size + 2, patched.size)
             val ask = patched[answer + 1]
@@ -182,17 +182,17 @@ class MenuPanelFixtureTest {
             val context = PatchContexts.of(
                 (pages + loaders + FixtureDex.classes(bundle, built).values).distinctBy { it.type },
             )
-            val creates = context.menuPageCreates()
+            val creates = menuPageCreates()
             assertEquals("$name: Menu page creates ${creates.map { "${it.definingClass}->${it.name}" }}", 1, creates.size)
             val method = creates.single()
             val code = method.code()
-            val shells = context.bloksMenuShells()
+            val shells = bloksMenuShells()
             val answer = bloksShellAnswer(method, shells::contains)
             assertNotNull("$name: ${method.definingClass}->${method.name} doesn't ask once whether to build a Bloks Menu shell " +
                 "(shells $shells)", answer)
             val register = (code[answer!!] as OneRegisterInstruction).registerA
 
-            context.askAboutBloksMenuShell()
+            askAboutBloksMenuShell()
             val patched = context.mutableClassDefBy(method.definingClass).methods.single { it.name == method.name }.code()
             assertEquals("$name: two instructions added", code.size + 2, patched.size)
             val ask = patched[answer + 1]

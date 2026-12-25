@@ -28,8 +28,8 @@ import java.io.File
  */
 class SearchTabFlagFixtureTest {
     private companion object {
-        /** The flag, as probed on 2026-12-12 (both ABIs carry the same MobileConfig ids). */
-        val FLAGS = mapOf("589.0.0.103.55" to 0x101001e01250156L, "590.1.0.55.111" to 0x101001e01250153L)
+        /** The flag, 589's as probed on 2026-12-12 and 591's on 2026-12-21 (both ABIs carry the same MobileConfig ids). */
+        val FLAGS = mapOf("589.0.0.103.55" to 0x101001e01250156L, "591.1.0.61.56" to 0x101001e0125014fL)
 
         /**
          * Methods reading it, probed with a whole-app scan on 589 and 590 arm64: the tab list builder,
@@ -86,7 +86,7 @@ class SearchTabFlagFixtureTest {
         val readerTypes = readers.map { it.definingClass }.toSet()
         val classes = known + FixtureDex.classes(bundle, readerTypes - known.keys)
         val context = PatchContexts.of(classes.values)
-        val found = context.searchTabFlag()
+        val found = searchTabFlag()
         assertEquals("${bundle.name}: the patch's flag", flag, found.id)
         assertEquals(
             "${bundle.name}: the patch finds every reader",
@@ -94,7 +94,7 @@ class SearchTabFlagFixtureTest {
             found.readers.map { "${it.definingClass}->${it.name}" }.sorted(),
         )
 
-        context.hookSearchTabFlag(found)
+        hookSearchTabFlag(found)
         for (stock in readers) {
             val where = "${bundle.name}: ${stock.definingClass}->${stock.name}"
             val code = stock.body()

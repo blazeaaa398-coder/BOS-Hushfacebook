@@ -6,9 +6,10 @@ package app.morphe.patches.facebook.stories.cleanup
 
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.BytecodePatchContext
+import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.classDefByStrings
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
@@ -103,7 +104,7 @@ internal fun timeAnswers(check: Method): List<Pair<Int, Int>> =
         .map { (index, answer) -> index to (answer as OneRegisterInstruction).registerA }
 
 /** Every answer of the time check goes through the extension, which may turn a yes into a no. */
-internal fun BytecodePatchContext.showStoryTime() {
+internal fun showStoryTime() {
     val checks = mutableListOf<Method>()
     classDefForEachReferencing(types = listOf(TIME_BUCKET)) { classDef ->
         classDef.methods.filterTo(checks, ::isStoryTimeCheck)
@@ -219,17 +220,26 @@ internal fun isStoryLabel(method: Method, builderType: String): Boolean =
  * method of its own that formats the card's time the way its time path does, and right after the
  * label is built, with the switch on, the line becomes the label and the time with Facebook's dot.
  */
-/** The story line builder: the one method of [check]'s class asking [check]. */
-private fun ClassDef.storyLine(check: Method): Method {
-    val askers = methods.filter { method ->
-        method.implementation?.instructions?.any {
-            val call = it.methodCall()
-            call != null && call.definingClass == type && call.name == check.name &&
-                call.parameterTypes.map(CharSequence::toString) == check.parameterTypes.map(CharSequence::toString)
-        } == true
-    }
-    return askers.singleOrNull() ?: refuse("expected one story line builder asking the time check, found ${askers.size}")
+/** Whether [method] calls [target], a method of its own class. */
+private fun callsOwn(method: Method, target: Method): Boolean = method.implementation?.instructions?.any {
+    val call = it.methodCall()
+    call != null && call.definingClass == target.definingClass && call.name == target.name &&
+        call.parameterTypes.map(CharSequence::toString) == target.parameterTypes.map(CharSequence::toString)
+} == true
+
+/**
+ * The story line builder: the one instance method of [builder], [check]'s class, asking [check]. 591
+ * moved two of its arms into statics handed the builder (arm64 `LX/0C6w;->A0A` and `A0D`), each asking
+ * the check again and putting in the time on its own, so a static asking it too has to be one the
+ * builder's method calls. Null when there's no one such method.
+ */
+internal fun storyLine(builder: ClassDef, check: Method): Method? {
+    val (arms, own) = builder.methods.filter { callsOwn(it, check) }.partition { AccessFlags.STATIC.isSet(it.accessFlags) }
+    return own.singleOrNull()?.takeIf { line -> arms.all { callsOwn(line, it) } }
 }
+
+private fun requireStoryLine(builder: ClassDef, check: Method): Method =
+    storyLine(builder, check) ?: refuse("expected one story line builder asking the time check in ${builder.type}")
 
 /** How the story line builder [line] puts in the time, refusing unless it does so one way. */
 private fun storyTimeSource(line: Method, builderType: String): StoryTimeSource {
@@ -241,10 +251,10 @@ private fun storyTimeSource(line: Method, builderType: String): StoryTimeSource 
     return sources.groupBy { it.sessionGetter.toString() }.maxBy { it.value.size }.value.first()
 }
 
-internal fun BytecodePatchContext.showTimeBesideLabel(check: Method) {
+internal fun showTimeBesideLabel(check: Method) {
     val builderType = check.definingClass
     val builder = mutableClassDefBy(builderType)
-    val line = builder.storyLine(check)
+    val line = requireStoryLine(builder, check)
     val labels = builder.methods.filter { isStoryLabel(it, builderType) && labelSites(line, it).isNotEmpty() }
     val label = labels.singleOrNull() ?: refuse("expected one attachment label the line builder keeps, found ${labels.size}")
     val sites = labelSites(line, label)
@@ -294,7 +304,7 @@ internal fun BytecodePatchContext.showTimeBesideLabel(check: Method) {
     if (listOf(temp, builderRegister, cardRegister, labelRegister).any { it > 15 }) {
         refuse("${line.definingClass}->${line.name} keeps the attachment label past v15")
     }
-    method.addInstructionsWithLabels(
+    method.addInstructions(
         at + 2,
         """
             invoke-static { }, $SHOWS_TIME_BESIDE_LABEL
@@ -317,13 +327,32 @@ private fun sessionField(builder: ClassDef, source: StoryTimeSource): String {
     return "${field.definingClass}->${field.name}:${field.type}"
 }
 
+/** How the line builder makes its lazy formatter from [number]: [maker] is a static taking it, or a constructor. */
+internal data class FormatterLazy(val maker: MethodReference, val number: Int) {
+    /** The smali leaving the lazy in v0, for a method with v1 to spare. */
+    val smali = if (maker.name == "<init>") {
+        """
+            const v1, $number
+            new-instance v0, ${maker.definingClass}
+            invoke-direct { v0, v1 }, $maker
+        """
+    } else {
+        """
+            const v0, $number
+            invoke-static { v0 }, $maker
+            move-result-object v0
+        """
+    }
+}
+
 /**
  * Where the lazy formatter [field] holds comes from: the static call taking a number that [builder]'s
- * constructor keeps in it, right after loading that number. As (the call, the number). 590's call
- * answers a class of its own rather than the field's type (arm64 `LX/040u;->A00(I)LX/040u;` kept in
- * an `LX/00wj;`, read 2026-12-13), so any class answer counts.
+ * constructor keeps in it, right after loading that number, or on 591 a lazy the constructor makes in
+ * place with that number (arm64 `new-instance LX/01CE;`, `<init>(I)`). 590's call answers a class of
+ * its own rather than the field's type (arm64 `LX/040u;->A00(I)LX/040u;` kept in an `LX/00wj;`, read
+ * 2026-12-13), so any class answer counts.
  */
-internal fun formatterLazy(builder: ClassDef, field: FieldReference): Pair<MethodReference, Int>? {
+internal fun formatterLazy(builder: ClassDef, field: FieldReference): FormatterLazy? {
     for (init in builder.methods.filter { it.name == "<init>" }) {
         val code = init.implementation?.instructions?.toList() ?: continue
         for (at in 3 until code.size) {
@@ -332,13 +361,24 @@ internal fun formatterLazy(builder: ClassDef, field: FieldReference): Pair<Metho
                 kept.name != field.name || kept.type != field.type
             ) continue
             val value = (code[at] as TwoRegisterInstruction).registerA
+            val made = code[at - 1].takeIf { it.opcode == Opcode.INVOKE_DIRECT }?.methodCall()
+            if (made?.name == "<init>" && made.parameterTypes.map(CharSequence::toString) == listOf("I")) {
+                val making = code[at - 1] as FiveRegisterInstruction
+                val new = code[at - 2]
+                val load = code[at - 3] as? NarrowLiteralInstruction ?: continue
+                if (making.registerC != value || new.opcode != Opcode.NEW_INSTANCE || (new as OneRegisterInstruction).registerA != value ||
+                    (new as ReferenceInstruction).reference.toString() != made.definingClass ||
+                    (code[at - 3] as OneRegisterInstruction).registerA != making.registerD
+                ) continue
+                return FormatterLazy(made, load.narrowLiteral)
+            }
             if (code[at - 1].opcode != Opcode.MOVE_RESULT_OBJECT || (code[at - 1] as OneRegisterInstruction).registerA != value) continue
             val call = code[at - 2].takeIf { it.opcode == Opcode.INVOKE_STATIC }?.methodCall() ?: continue
             if (call.parameterTypes.map(CharSequence::toString) != listOf("I") || !call.returnType.startsWith("L")) continue
             val number = (code[at - 2] as FiveRegisterInstruction).registerC
             val load = code[at - 3] as? NarrowLiteralInstruction ?: continue
             if ((code[at - 3] as OneRegisterInstruction).registerA != number) continue
-            return call to load.narrowLiteral
+            return FormatterLazy(call, load.narrowLiteral)
         }
     }
     return null
@@ -398,11 +438,11 @@ internal fun subtitleParts(init: Method): SubtitleParts? {
  * renders), and one that, with the switch on, puts the time after the text shown last and its screen
  * reader text. The constructor calls that last, before it returns.
  */
-internal fun BytecodePatchContext.showTimeInSubtitle(check: Method) {
+internal fun showTimeInSubtitle(check: Method) {
     val builderType = check.definingClass
     val builder = classDefBy(builderType)
-    val source = storyTimeSource(builder.storyLine(check), builderType)
-    val (factory, number) = formatterLazy(builder, source.formatterField)
+    val source = storyTimeSource(requireStoryLine(builder, check), builderType)
+    val lazy = formatterLazy(builder, source.formatterField)
         ?: refuse("the story line builder's constructor never makes its time formatter from a number")
 
     val holders = classDefByStrings(STORY_SUBTITLE, StringComparisonType.EQUALS)
@@ -428,9 +468,7 @@ internal fun BytecodePatchContext.showTimeInSubtitle(check: Method) {
         addInstructions(
             0,
             """
-                const v0, $number
-                invoke-static { v0 }, $factory
-                move-result-object v0
+                ${lazy.smali}
                 ${source.lazyCall(0)}
                 move-result-object v0
                 check-cast v0, ${source.format.definingClass}
@@ -454,7 +492,7 @@ internal fun BytecodePatchContext.showTimeInSubtitle(check: Method) {
         null,
         MutableMethodImplementation(3),
     ).toMutable().apply {
-        addInstructionsWithLabels(
+        addInstructions(
             0,
             """
                 invoke-static { }, $SHOWS_TIME_IN_SUBTITLE
@@ -565,7 +603,7 @@ internal fun timeLineRowSites(
  * there (arm64 `LX/0CP4;->invoke`, read 2026-12-13), so when no static method taking the builder has the
  * place, [timeLineRowSites] looks in the instance methods of classes keeping a builder instead.
  */
-internal fun BytecodePatchContext.showTimeLine(builderType: String) {
+internal fun showTimeLine(builderType: String) {
     val holders = mutableListOf<ClassDef>()
     classDefForEachReferencing(types = listOf(builderType)) { classDef ->
         if (classDef.type != builderType) holders += classDef

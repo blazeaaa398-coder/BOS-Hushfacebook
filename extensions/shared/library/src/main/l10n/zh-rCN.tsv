@@ -57,6 +57,8 @@ Download button on reels	Reels 下载按钮
 Download failed. Try again in a moment.	下载失败。请稍后重试。
 Download feed and Watch videos	下载动态消息和 Watch 视频
 Save any photo	保存任意照片
+Open photos at full size	以完整尺寸打开照片
+Opens photos at the biggest size Facebook has instead of about your screen's size, so you can zoom in further. Uses more data.	以 Facebook 拥有的最大尺寸打开照片，而不是接近屏幕大小的尺寸，这样可以放得更大。会使用更多流量.
 Shows Save photo on every photo you open, even where saving is turned off, and saves the biggest size. Off or paused, Facebook decides again.	在你打开的每张照片上显示“保存照片”，即使该处已禁止保存，并保存最大尺寸。关闭或暂停后，由 Facebook 重新决定。
 Download to phone	下载到手机
 Downloading	正在下载
@@ -216,6 +218,10 @@ Saved to the gallery in lower quality	已以较低画质保存到相册
 Saved at %2$s, under 512 MB, to %1$s	已按 %2$s（低于 512 MB）保存到 %1$s
 # context: a video save's end message when the best file was over 512 MB and a smaller one was saved instead; %1$s is the smaller file's quality, such as 480p
 Saved to the gallery at %1$s, under 512 MB	已按 %1$s（低于 512 MB）保存到相册
+# context: a video save's end message when the saved picture is below the quality picked or the one Facebook offered; %1$s is the folder, %2$s the saved quality, such as 360p, %3$s the quality it fell short of, such as 1080p
+Saved at %2$s, not %3$s, to %1$s	已按 %2$s（非 %3$s）保存到 %1$s
+# context: a video save's end message when the saved picture is below the quality picked or the one Facebook offered; %1$s is the saved quality, such as 360p, %2$s the quality it fell short of, such as 1080p
+Saved to the gallery at %1$s, not %2$s	已按 %1$s（非 %2$s）保存到相册
 Saved. Restart Facebook to see the change.	已保存。重启 Facebook 后可看到更改。
 Saves your switches and download choices to a file, to back up or copy to another phone. Pause, Debug logging and the update check aren't included.	把你的开关和下载选项保存到文件中，用于备份或复制到另一部手机。不包括暂停、调试日志和更新检查。
 # The release check: its switch and Check now row under Updates, the status card's line about a newer release, and what a failed try says.
@@ -351,7 +357,7 @@ Stops Facebook sending usage statistics in the background and running its on-pho
 # context: switch title under Privacy; camera roll means the photos and videos saved on the phone, and sharing suggestions is Facebook's own feature name, so use Facebook's wording in your language if you know it
 Hold back camera roll processing	限制相机胶卷处理
 # context: description of that switch; the report is a count of the photos and videos on the phone
-Stops the camera roll processing behind sharing suggestions, which goes through your photos and videos and uploads photos and details about them, and stops the report of how many you have. Restart Facebook to see the change.	停止为分享建议而进行的相机胶卷处理（它会遍历你的照片和视频，并上传照片及其详细信息），同时停止上报你有多少张照片和视频。重启 Facebook 后可看到更改。
+Prevents the scans and uploads for Facebook's “Get creative ideas made for you by allowing camera roll cloud processing” setting. Also stops Facebook from reporting how many photos and videos you have. Restart Facebook to apply.	阻止 Facebook 为“允许在云端处理相机胶卷，获取专为你打造的创意灵感”扫描和上传文件。同时阻止 Facebook 上报照片和视频数量。重启 Facebook 后生效。
 # context: switch title under Privacy; the motion sensors are the phone's accelerometer and the like
 Hold back motion sensors	限制动作传感器
 # context: description of that switch; shake to report is Facebook's own feature (shake the phone to report a problem), so use Facebook's wording in your language if you know it; a flashlight shake is a phone gesture that turns the flashlight on
@@ -403,7 +409,7 @@ With %1$s on, Facebook will open on %2$s.	开启“%1$s”后，Facebook 将打�
 # context: switch title under Opening Facebook; Following is Facebook's feed of the friends, Pages and groups you follow, and Home is the tab
 Following feed on Home	主页显示关注动态
 # context: summary of that switch; the ranked feed is the one Facebook orders for you, and the Feeds tab has its own filters
-Home shows the newest posts from friends, groups and Pages you follow, like All in the Feeds tab, or the filter you pick below. The Feeds tab's filters don't change.	主页显示你关注的好友、小组和公共主页的最新帖子，就像“动态”标签页中的“全部”，或你在下方选择的筛选条件。“动态”标签页的筛选条件不会改变。
+Home shows the newest posts from friends, groups and Pages you follow, like All in the Feeds tab, or the filter you pick below. The Feeds tab's filters don't change. Facebook may leave the Reels row out of this feed.	主页显示你关注的好友、小组和公共主页的最新帖子，就像“动态”标签页中的“全部”，或你在下方选择的筛选条件。“动态”标签页的筛选条件不会改变。 Facebook 可能不会在此动态中显示 Reels 栏。
 Jump to a section	跳转到某个部分
 Go straight to one group of settings. Back returns to where you were.	直接前往某一组设置。点按“返回”可回到原来的位置。
 # context: switch title under Downloads; on, every video save keeps to formats other apps accept
@@ -434,8 +440,8 @@ Hide chat list promotions	隐藏聊天列表推广
 Hides the banners at the top of Chats, like the one asking you to turn on notifications.	隐藏聊天顶部的横幅，例如要求你开启通知的那一条。
 # context: switch title under Chats; Meta AI is Meta's assistant and keeps its name; the button sits beside the search box at the top of Chats and on Chats' search screen
 Hide the Meta AI button in Chats	隐藏聊天中的 Meta AI 按钮
-# context: summary of that switch; your chats with Meta AI are conversations with the assistant, which stay in the list
-Removes the Meta AI button beside the search box in Chats, at the top of the list and on the search screen. The search box stays, and so do your chats with Meta AI.	移除聊天中搜索框旁的 Meta AI 按钮，包括列表顶部和搜索页面上的。搜索框保留，你与 Meta AI 的聊天也保留。
+# context: summary of that switch; your chats with Meta AI are conversations with the assistant, which stay in the list; Muse is Meta's agent, a brand name kept as is, with a round button and a chat of its own
+Removes the Meta AI button beside the search box in Chats, at the top of the list and on the search screen. The Muse button and chat go too. The search box stays, and so do your chats with Meta AI.	移除聊天中搜索框旁的 Meta AI 按钮，包括列表顶部和搜索页面上的。Muse 按钮和聊天也会移除。搜索框保留，你与 Meta AI 的聊天也保留。
 # context: switch title under Chats; on, Facebook's Messenger icon opens the Messenger app
 Open the Messenger app	打开 Messenger 应用
 # context: summary of that switch; Messenger is the app's name, Chats is Facebook's own chat screen as named above
@@ -527,6 +533,15 @@ Open every reply thread	展开所有回复
 Comments show their replies right away, so there's no View replies to tap.	评论会直接显示其回复，因此不用再点按“查看回复”。
 # context: switch title under Comments; it makes an open reply thread load the rest of its replies by itself as the list is scrolled
 Load whole reply threads	加载完整回复
+Open missing replies on the web	在网页上打开缺失的回复
+When you tap View replies and Facebook sends none back, the comment opens on Facebook's website, right in the app. You're signed out there, so it works for public posts.	点按“查看回复”后，如果 Facebook 没有返回任何回复，该评论会直接在应用内用 Facebook 网站打开。你在那里处于未登录状态，因此只适用于公开帖子.
+Facebook sent no replies. Opened on the web.	Facebook 没有返回回复。已在网页上打开。
+# context: a toast after a tap on View replies led to a post that a visitor who is not signed in may not see
+Only public posts show replies on the web.	网页上只显示公开帖子的回复.
+# context: a toast after View replies came up empty; Android System WebView is the name of an app in the Play Store
+No replies. Update Android System WebView.	没有回复。请更新 Android System WebView.
+# context: the title over Facebook's website when it opens inside the app for missing replies; the reader is not signed in on it
+Facebook's website, signed out	Facebook 网站，未登录
 # context: summary of that switch; View more replies is the row Facebook shows under an open thread that has more replies to load
 An open reply thread keeps loading as you scroll, so there's no View more replies to tap.	展开的回复会在你滚动时持续加载，因此不用再点按“查看更多回复”。
 # context: switch title under Comments; it makes the comments Facebook folds behind its View hidden comments row load by themselves, as a tap on that row would
@@ -774,7 +789,7 @@ Hides Meta AI cards between posts and cards promoting the Vibes app. People's po
 Hide AI character posts	隐藏 AI 角色帖子
 Hides posts featuring Meta's AI characters, the chatbots people make with Meta AI Studio. Off by default, since it hasn't been tried on a real feed yet.	隐藏包含 Meta AI 角色的帖子，即用户通过 Meta AI Studio 制作的聊天机器人。默认关闭，因为尚未在真实动态上试过。
 # context: summary of that switch; the AI label is the one Facebook shows next to the poster's name on such posts
-Also hides posts their creator labeled as made with AI, not just the ones Facebook detects itself. Off by default, since it hasn't been tried on a real feed yet.	同时隐藏创作者自行标注为 AI 制作的帖子，而不只是 Facebook 自己检测到的。默认关闭，因为尚未在真实动态上试过。
+Also hides posts marked as AI by Facebook or their creator. It also hides posts from Pages Facebook labels as AI-generated, including shares. Off by default.	隐藏 Facebook 或作者标为由 AI 生成的帖子。对于被 Facebook 标为由 AI 生成的公共主页，也会隐藏其帖子，包括他人分享的帖子。默认关闭。
 Return to regular Facebook	恢复为普通 Facebook
 Restore the normal tabs at the next restart. Your other settings stay saved.	下次重启时恢复正常的标签页。你的其他设置仍会保存。
 Marketplace and Events only are off. Restart Facebook.	已关闭仅 Marketplace 和仅活动。请重启 Facebook。
@@ -1269,6 +1284,8 @@ Tap Resume, then restart Facebook.	点按“恢复”，然后重启 Facebook。
 Turn off haptics	关闭触感反馈
 Stops the small vibrations Facebook makes when you tap or swipe. Your keyboard and phone vibrations aren't affected.	停止 Facebook 在你点按或滑动时产生的轻微震动。你的键盘和手机震动不受影响。
 Turn off screen transitions	关闭屏幕转场
+Black background for photos	照片使用黑色背景
+Show plain black around full-screen photos instead of a blurred copy of the photo.	全屏查看照片时，照片周围显示纯黑色背景，不再显示模糊的照片副本。
 Tabs, the Menu, photos and screens that open over Facebook appear at once instead of sliding or zooming in. Swiping between tabs still works.	标签页、菜单、照片和在 Facebook 上方打开的页面会立即出现，而不是滑入或放大。在标签页之间滑动仍然有效。
 # context: switch title under Playback; Android's own name for the floating video window
 Picture-in-picture	画中画
@@ -1380,6 +1397,8 @@ With Save any photo on, a post with photos gets Save photo in its three-dot menu
 Search photo	以图搜索
 Search photo with	以图搜索方式
 Search photo in post menus	在帖子菜单中以图搜索
+Copy text with Google Lens	使用 Google 智能镜头复制文字
+From the three-dot menu, pick an app to read text in one photo or the current video frame. Turn off Allow screenshots first.	从三点菜单中选择应用，读取一张照片或当前视频帧中的文字。请先关闭“允许截屏”。
 With Save any photo on, a post with one photo gets Search photo in its three-dot menu. It hands the photo to the app you pick, such as Google Lens, to look up what's in it or copy its text.	开启“保存任意照片”后，只有一张照片的帖子会在三点菜单中显示“以图搜索”。照片会交给你选择的应用（例如 Google 智能镜头），用来查找图中内容或复制其中的文字。
 No app on this phone can search with a photo	这部手机上没有可以用照片搜索的应用
 Couldn't get this photo. Try again in a moment.	无法获取这张照片。请稍后再试。
@@ -1445,6 +1464,8 @@ Hide the Menu tab badge	隐藏“菜单”标签页角标
 Hide the Groups tab badge	隐藏“小组”标签页角标
 # context: switch that takes the new-item dot and count off every tab without a switch of its own
 Hide other tabs' badges	隐藏其他标签页的角标
+Hide tab sparkles	隐藏标签页闪光
+Hides the blue sparkles around Marketplace and other tabs. Dots and counts stay as you set them.	隐藏 Marketplace 和其他标签页周围的蓝色闪光。保留你对圆点和数字的设置。
 # context: switch that keeps Facebook from putting its count on the launcher icon
 Hide the app icon count	隐藏应用图标上的数字
 # context: summary of the switch for the badges on every tab without a switch of its own
@@ -2090,6 +2111,10 @@ Comments will open at half height.	评论将以半屏高度打开。
 Comments will open where Facebook stops them.	评论将在 Facebook 默认的位置打开。
 # context: switch title under Appearance; on, Android's status bar (clock, battery) is hidden on Facebook's main screen
 Hide the status bar	隐藏状态栏
+# context: switch title under Appearance, right under Hide the status bar; on, the Reels tab stops below the phone's camera cutout (notch or punch hole) while the status bar is hidden
+Keep reels below the camera	Reels 保持在摄像头下方
+# context: description of the switch Keep reels below the camera; Hide the status bar is the switch above it, the camera is the notch or punch hole at the top of the screen
+With Hide the status bar on, the Reels tab stops below the phone's camera instead of running up under it.	开启隐藏状态栏后，Reels 标签页停在手机摄像头下方，不再延伸到摄像头后面。
 # context: summary of that switch; a swipe down from the top edge shows the bar briefly
 Takes the phone's status bar, with the time and battery, off Facebook's main screen, so the app gets the whole screen. Swipe down from the top edge to see it for a moment.	在 Facebook 主界面隐藏手机的状态栏（时间和电量），让应用占满整个屏幕。从屏幕顶部边缘向下滑动可暂时查看。
 Center the feed on big screens	大屏幕上让动态消息居中
@@ -2104,6 +2129,8 @@ Replay feed videos in place	在动态中原地重播视频
 Watch again at the end of a feed video plays it again right there, instead of opening it in Reels.	动态中的视频结束时点按“再看一遍”，会在原处重新播放，而不是在 Reels 中打开。
 # context: switch title under Reels and Watch; on, a video tapped in Facebook's Saved list plays in the regular video player instead of the Reels viewer
 Open saved videos in the video player	在视频播放器中打开收藏的视频
+Sort saved collections A to Z	按字母顺序排列已保存的收藏集
+When you save a post or reel, show your collections in alphabetical order. Facebook can still suggest one at the top.	保存帖子或 Reels 短视频时，按字母顺序显示收藏集。Facebook 仍可在顶部推荐一个收藏集。
 # context: summary of that switch; Saved is Facebook's own list of things you saved, so use Facebook's name for it in your language if you know it
 A video you tap in Saved plays in the video player instead of Reels, where the next swipe is a suggested reel.	在“收藏夹”中点按的视频会在视频播放器中播放，而不是在 Reels 中打开，因为 Reels 中下一次滑动是推荐的视频。
 # context: switch title under Reels and Watch; on, a reel opened from Facebook's Saved list goes on to the next saved video when it ends or is swiped past, instead of Facebook's suggested reels
@@ -2345,6 +2372,22 @@ Most liked	最多心情
 Of the reels Facebook has loaded, the ones with the most reactions play first.	在 Facebook 已加载的 Reels 中，心情最多的优先播放。
 Of the reels Facebook has loaded, the newest posted play first.	在 Facebook 已加载的 Reels 中，最新发布的优先播放。
 Reels order will be set to %1$s.	Reels 排序将设为 %1$s。
+# context: switch title; on, groups open in the order picked in the list below it
+Default group order	默认小组排序
+# context: summary of that switch; yours = the order you picked in that group's own sort menu
+Groups open in the order below. A group where you've picked another order keeps yours.	小组会按下面的排序打开。你选过其他排序的小组会保留你的选择。
+# context: title of the list below that switch
+Group order	小组排序
+# context: entry of that list; Facebook's own name for this order in a group's sort menu
+Recent activity	最近动态
+# context: entry of that list; Facebook's own name for this order in a group's sort menu: newest posts first
+New posts	新帖子
+# context: summary of the list when no order is picked
+Groups open in the order Facebook picks.	小组按 Facebook 选择的排序打开。
+# context: summary of the list; %1$s is one of the order names, as the group's sort menu shows it
+Groups open sorted by %1$s, where the group offers it.	在小组提供该选项时，小组会按“%1$s”排序打开。
+# context: settings import preview; %1$s is one of the order names
+Group order will be set to %1$s.	小组排序将设为 %1$s。
 Cast button on feed videos	动态视频上的投屏按钮
 Adds a cast button to feed videos. It hands the video to a casting app you have, such as Web Video Caster, which sends it to your TV. Facebook has no casting of its own anymore.	为动态中的视频添加投屏按钮。它会把视频交给你已安装的投屏应用（如 Web Video Caster），由它发送到电视。Facebook 已不再自带投屏功能。
 Cast this video	投屏此视频
@@ -2357,9 +2400,12 @@ Ahead 10 seconds	前进 10 秒
 Playback speed	播放速度
 Adds buttons to feed videos that jump back or ahead 10 seconds, like Facebook's own player has. Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.	为动态视频添加后退或前进 10 秒的按钮，和 Facebook 自己的播放器一样。直播视频和广告仍使用它们自己的控件。开启“点按播放”时，还需要开启“动态消息视频控件”。
 Adds a button to feed videos that shows their speed. Each tap moves to the next one: 1x, 1.25x, 1.5x, 2x, then 0.5x. Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.	为动态视频添加一个显示播放速度的按钮。每点一次切换到下一档：1x、1.25x、1.5x、2x，然后是 0.5x。直播视频和广告仍使用它们自己的控件。开启“点按播放”时，还需要开启“动态消息视频控件”。
+Facebook's full screen player gets it too, at its top right. With Keep the video speed on, the speed you pick stays for the next videos.	Facebook 的全屏播放器右上角也会显示它。开启“保持视频播放速度”后，你选的速度会沿用到后面的视频。
 Shows how far into a feed video you are at the left end of its seek bar, and how much is left at the right end. Needs Seek bar on feed videos on.	在动态视频进度条的左端显示已播放的时间，右端显示剩余时间。需要开启“动态视频上的进度条”。
 Full length on the seek bar	进度条上显示总时长
+Times together on the seek bar	进度条上的时间合并显示
 Shows a feed video's full length at the right end of its seek bar, in place of the time left. Needs Times on the seek bar on.	在动态视频进度条的右端显示视频总时长，而不是剩余时间。需要开启“进度条上的时间”。
+Shows a feed video's time so far and its length together at the left end of its seek bar, like 0:03 / 2:27, in place of one at each end. Needs Times on the seek bar on.	在动态视频进度条的左端一起显示已播放时间和总时长，例如 0:03 / 2:27，而不是两端各显示一个。需要开启“进度条上的时间”。
 Adds a button to feed videos that opens the video in Facebook's own full player, with all its controls. Live videos get it too. With Tap to play on, it needs Inline feed video controls on too.	为动态中的视频添加一个按钮，在 Facebook 自己的完整播放器中打开视频，附带全部控件。直播视频也有。开启“点按播放”时，还需要开启“动态消息视频控件”。
 # context: switch title under Playback; on, the full player button sits in a feed video's bottom corner next to Facebook's speaker (mute) button
 Full player button by the speaker	完整播放器按钮放在扬声器旁
@@ -2821,12 +2867,15 @@ Like "%1$s". A change shows from the next reel.	例如“%1$s”。更改会从�
 Reel post dates will show how long ago they were posted.	Reels 的发布日期将显示为多久以前发布。
 Reel post dates will show the day they were posted.	Reels 的发布日期将显示具体发布日期。
 Hide pictures on the Blocked list	隐藏屏蔽列表中的头像
+Count blocked accounts	统计已屏蔽的账号
+Count people as the Blocking page loads them. Scroll to the bottom for the full count.	在屏蔽页面加载列表时统计人数。滚动到底部可查看总数。
+Blocked accounts	已屏蔽的账号
 People you've blocked show without their profile pictures on the Blocking page in Facebook's settings. Reopen the page if it's already open.	你屏蔽的人在 Facebook 设置的屏蔽页面上不显示头像。如果该页面已打开，请重新打开。
 Hide Up next on videos	隐藏视频上的“接下来播放”
 Takes the UP NEXT bar with the next video off the bottom of a video you open from the feed, and the empty space kept for it, so the seek bar stays at the bottom. A change shows from the next video you open.	去掉从动态打开的视频底部显示下一个视频的“接下来播放”栏，以及为它留出的空白，让进度条留在底部。更改从你打开的下一个视频起生效。
-Icons look soft. Repatch with the 120-480dpi bundle.	图标显示模糊。请用 120-480dpi 安装包重新修补。
+Icons look soft. Repatch with the arm64-v8a bundle.	图标显示模糊。请用 arm64-v8a 安装包重新修补。
 Icons look soft on this screen	此屏幕上的图标显示模糊
-The Facebook you patched has no images made for this screen, so some icons are enlarged. Patch Facebook again from the (arm64-v8a) (120-480dpi) bundle on APKMirror, which has images for every screen.	你修补的 Facebook 没有适合此屏幕的图片，因此部分图标被放大了。请使用 APKMirror 上的 (arm64-v8a) (120-480dpi) 安装包重新修补 Facebook，它包含适合所有屏幕的图片。
+The Facebook you patched has no images made for this screen, so some icons are enlarged. Patch Facebook again from the arm64-v8a bundle on APKMirror, which has images for every screen.	你修补的 Facebook 没有适合此屏幕的图片，因此部分图标被放大了。请使用 APKMirror 上的 arm64-v8a 安装包重新修补 Facebook，它包含适合所有屏幕的图片。
 Let each post come back once	让每条帖子再出现一次
 A post you scrolled past shows up one more time, and scrolling past it again hides it. Fewer posts go missing after a quick scroll.	你滑过的帖子会再出现一次，再次滑过后才会隐藏。快速滑动后错过的帖子会更少。
 There's no Facebook link in what you shared.	你分享的内容中没有 Facebook 链接。
@@ -2879,6 +2928,10 @@ Shows a bar along the bottom of a video story that you drag to move through it. 
 With Seek bar on stories on, the bar fades a few seconds after the story starts or you last touched it. A touch or a pause brings it back.	开启“快拍上的进度条”后，进度条会在快拍开始或你最后一次触碰几秒后变淡。触碰或暂停就会恢复。
 Clean mode	简洁模式
 Clean mode button on reels	短视频上的简洁模式按钮
+# context: switch title; Not interested is the name of Facebook's own button
+Not interested button on reels	短视频上的不感兴趣按钮
+# context: summary of that switch; Not interested and Undo are Facebook's own words
+Adds a Not interested button beside reels. It does what Facebook's own Not interested does when you hold a reel down, Undo included.	在短视频旁添加不感兴趣按钮。其作用与长按短视频时 Facebook 自带的不感兴趣相同，同样可以撤销。
 Faint Clean mode button	淡化简洁模式按钮
 Facebook's button for leaving Clean mode shows faint, so the text in the video under it stays readable. It still works when you tap it.	Facebook 用于退出简洁模式的按钮会淡化显示，下方视频里的文字依然清晰可读。点按它仍然有效。
 Adds a Clean mode button to the buttons down the side of a reel. Tap it to hide them, and Clean mode stays on as you swipe. Facebook's own Clean mode button brings them back.	在短视频侧边的按钮中添加简洁模式按钮。点按它即可隐藏这些按钮，滑动时简洁模式会保持开启。Facebook 自带的简洁模式按钮可让它们重新显示。
@@ -2945,6 +2998,10 @@ Percent of its full height the rounded tab bar keeps, from %1$s to %2$s, trimmed
 The rounded tab bar keeps %1$s percent of its height.	圆角标签栏保留其高度的百分之 %1$s.
 # context: switch title under Appearance, right under Tab bar height; gives the rounded tab bar a glass look
 Glass tab bar	玻璃标签栏
+# context: switch title under Appearance with the tab bar switches; on, sliding a finger sideways along the tab bar opens each tab as the finger reaches it
+Slide along the tab bar	沿标签栏滑动
+# context: description of the switch Slide along the tab bar
+Slide a finger sideways along the tab bar to move between tabs. Each tab opens as your finger gets to it, and the one under it stays open when you let go. A tap works as before.	手指沿标签栏横向滑动即可切换标签页。手指滑到哪个标签页就打开哪个，松开手指时停留在指下的标签页。点按照常使用。
 # context: description of that switch; Rounded tab bar is the switch a few rows above it, the pill is that rounded tab bar, and the highlight is the faint pill behind the selected tab's icon
 With Rounded tab bar on, the pill gets a light glass edge and a soft shadow, and the highlight behind the tab you're on slides over when you pick another tab.	开启圆角标签栏后，标签栏会有明亮的玻璃边缘和柔和的阴影，当前标签后面的高亮会滑到你选的标签上.
 # context: title of a row under About that picks how long a dot marks settings an update added
@@ -3062,6 +3119,12 @@ Puts Playback speed on the menu's first page, with Save and Report, so it's one 
 # context: title of that row's list of checkboxes
 Hide from the 3-dot menus of posts, reels and stories	从帖子、Reels 和快拍的三点菜单中隐藏
 Stories: %1$s	快拍：%1$s
+# context: entry of the 3-dot menu items to hide list: a button Facebook shows when a reel is held down; %1$s is the button's name
+Long press: %1$s	长按：%1$s
+# context: name of a button Facebook shows when a reel is held down: hides the reel
+Hide	隐藏
+# context: name of a button Facebook shows when a reel is held down: its sound setting
+Reels sound	短视频声音
 Mute	静音
 Save photo or video	保存照片或视频
 Create a story	创建快拍
@@ -3178,7 +3241,7 @@ Copy photo	复制照片
 Long press to copy feed photos	长按复制动态消息中的照片
 # context: description of that switch; Save any photo is the title of the Downloads switch it needs, Copy photo is the menu item the long press opens
 With Save any photo on, a long press on a photo in the feed offers Copy photo, which puts the photo on the clipboard to paste into a chat or another app.	开启“保存任意照片”后，长按动态消息中的照片会显示“复制照片”，将照片放入剪贴板，以便粘贴到聊天或其他应用中.
-# context: the eight switches under Hide posts with words you choose and Hide link posts that pick where each hides; Home, the Reels tab, the Groups tab and Pages are Facebook's own names for them
+# context: names of the places ticked in the lists Where your words work and Where link posts are hidden, shown where changed settings are listed; Home, the Reels tab and Pages are Facebook's own names for them
 Your words on Home	在主页使用你的字词
 Your words on the Reels tab	在 Reels 标签页使用你的字词
 Your words in groups	在小组中使用你的字词
@@ -3187,14 +3250,29 @@ Link posts on Home	主页上的链接帖子
 Link reels on the Reels tab	Reels 标签页中的链接 Reels
 Link posts in groups	小组中的链接帖子
 Link posts on profiles and Pages	个人主页和公共主页上的链接帖子
-Posts on Home, the feed Facebook opens on.	主页上的帖子，即 Facebook 打开时显示的动态。
-Reels on the Reels tab, going by their captions.	Reels 标签页中的 Reels，按说明文字判断。
-Posts in a group's feed, on the Groups tab and in a member's posts in a group. Posts waiting for an admin stay.	小组动态、小组标签页以及成员在小组中的帖子。等待管理员处理的帖子会保留。
-Posts on people's profiles and on Pages.	个人主页和公共主页上的帖子。
-# context: the search results switches under Hide posts with words you choose and Hide link posts, which start off; search results is Facebook's own name for the page a search opens
+# context: the search results place of those two lists, which starts off; search results is Facebook's own name for the page a search opens
 Your words in search results	在搜索结果中使用你的字词
 Link posts in search results	搜索结果中的链接帖子
-Posts in search results. Off to begin with, so what you search for still shows.	搜索结果中的帖子。默认关闭，你搜索的内容仍会显示。
+# context: the same for the list Where AI posts are hidden; AI posts are the ones Facebook marked or their creator labeled as made with AI
+AI posts on Home	主页上的 AI 帖子
+AI posts in groups	小组中的 AI 帖子
+AI posts on profiles and Pages	个人主页和公共主页上的 AI 帖子
+AI posts in search results	搜索结果中的 AI 帖子
+# context: titles of the three rows that open a list of places to tick, for the words, link posts and AI posts filters
+Where your words work	你的字词在哪里生效
+Where link posts are hidden	在哪里隐藏链接帖子
+Where AI posts are hidden	在哪里隐藏 AI 帖子
+# context: places in those lists, next to News feed and Groups; the Reels tab, profiles and Pages are Facebook's own
+Reels tab	Reels 标签页
+Profiles and Pages	个人主页和公共主页
+Search results	搜索结果
+# context: note under those lists and in the row's summary; "stay" means the posts are still shown
+Facebook seldom marks posts in search results, so most of those stay.	Facebook 很少标记搜索结果中的帖子，所以其中大多数会保留。
+Reels go by their captions, and posts waiting for a group admin stay.	Reels 按说明文字判断，等待小组管理员处理的帖子会保留。
+# context: summary of such a row with nothing ticked
+No place picked, so nothing is hidden.	未选择任何位置，所以不会隐藏任何内容。
+# context: summary of such a row; the placeholder is the ticked places joined as a list, such as News feed and Groups
+Hides them in: %s.	隐藏位置：%s。
 # context: title of the list under Video quality that picks how much of a video loads before it starts and while it plays
 Video buffer	视频缓冲
 # context: the three sizes in the Video buffer list, from the least loaded ahead to the most
@@ -3258,6 +3336,8 @@ Copied. Pick a chat and paste it.	已复制。选择聊天后粘贴。
 Open your chats to pick one.	打开聊天列表选择一个。
 Post date after the caption	发布日期放在说明后
 With Show the post date on reels on, puts the date at the end of the caption instead of under the name, where the song and other labels crowd it. A change shows from the next reel.	开启“在 Reels 上显示发布日期”时，把日期放在说明末尾，而不是名字下方那行（那里挤着歌曲和其他标签）。更改会从下一个 Reels 开始显示。
+Pinch to hide reel buttons	双指隐藏 Reels 按钮
+Spread two fingers to hide this reel's buttons and caption. Pinch them together to bring both back. Pinch to zoom reels and Fill the screen with reels take priority.	双指张开可隐藏当前 Reels 的按钮和说明文字，捏合即可恢复。“双指缩放 Reels”和“让 Reels 填满屏幕”优先。
 Fill every reel	让所有 Reels 填满屏幕
 With Fill the screen with reels on, every reel fills the screen, even when that cuts a lot off the edges. Made for foldables and tablets, where most reels would keep their bars.	开启“让 Reels 填满屏幕”时，每个 Reels 都会填满屏幕，即使边缘会被裁掉很多。适用于折叠屏手机和平板，这些设备上大多数 Reels 原本会保留黑边。
 Chat background	聊天背景
@@ -3497,6 +3577,8 @@ About your account	关于你的账户
 Facebook doesn't allow changed versions of its app. So far we haven't seen any reports of Facebook accounts being banned for using these patches. Switches with a red ! change what the app tells Meta, so Meta can see when they're on. Leave those off if you'd rather keep that private.	Facebook 不允许使用修改版应用。到目前为止，我们还没有看到有 Facebook 账户因使用这些补丁而被封禁的报告。带红色 ! 的开关会改变应用告诉 Meta 的内容，所以这些开关开启时 Meta 能看到。如果你想保持私密，就让它们保持关闭.
 # context: button that closes the notice under the settings header for good
 Got it	知道了
+Show About your account	显示“关于你的账户”
+Puts the card about what Meta can see back at the top of this page.	把说明 Meta 能看到什么的卡片放回本页顶部。
 # context: red last line under a switch that changes what Facebook tells Meta
 Meta can see this.	Meta 能看到这项操作.
 # context: group name on the settings main page, over the feed, comments, stories and chats sections
@@ -3612,6 +3694,18 @@ Hides listings you can only have shipped, the ones with "Ships for" under the pr
 Hide eBay listings in Marketplace	在 Marketplace 中隐藏 eBay 商品
 # context: summary of Hide eBay listings in Marketplace; eBay and Marketplace stay as brand names
 Hides the listings Facebook brings in from eBay from Marketplace's feed and search results. Listings people post on Facebook stay.	在 Marketplace 动态和搜索结果中隐藏 Facebook 从 eBay 引入的商品。用户在 Facebook 上发布的商品会保留.
+# context: a switch under Marketplace; made-up prices are numbers like $1 or $1,234 that sellers type when they do not want to say the price
+Hide made-up prices in Marketplace	隐藏 Marketplace 中的虚假价格
+# context: summary of Hide made-up prices in Marketplace; the numbers are examples, keep the digits
+Hides listings priced at numbers sellers put in when they won't say the price, like $1, $123, $1,234 or $1,111, from Marketplace's feed and search results. Free listings stay.	在 Marketplace 动态和搜索结果中隐藏卖家不想说明价格时随手填写数字的商品，例如 $1、$123、$1,234 或 $1,111。免费商品会保留.
+# context: a switch under Marketplace; it hides listings whose price is Free
+Hide free listings in Marketplace	隐藏 Marketplace 中的免费商品
+# context: summary of Hide free listings in Marketplace; Free stuff is Facebook's own shortcut in Marketplace, described here in words since Facebook's own wording per language isn't known; the top price is the highest price in the search filter
+Hides listings marked Free from Marketplace's feed and search results. They still show when you open Free stuff, search for something free or set the top price to zero.	在 Marketplace 动态和搜索结果中隐藏免费商品。当您打开免费物品页面、搜索免费的东西或将最高价设为零时，它们仍会显示.
+# context: a switch under Marketplace; your words are the ones in the Words to hide list
+Hide listings with your words	隐藏含你所选字词的商品
+# context: summary of Hide listings with your words; Words to hide, News feed and Words that keep a post are named as the settings name them
+Hides listings whose title has a word from your Words to hide list in News feed. Words that keep a post keep a listing too.	隐藏标题中含有动态消息“要隐藏的字词”列表中字词的商品。保留帖子的字词也会保留商品.
 # context: a switch under News feed; it takes the Discover button out of the row of buttons at the top of the Groups tab (For you, Your groups, Posts, Discover). Use the same word for Discover as the Hide suggested groups in Discover row.
 Hide the Discover button in Groups	隐藏小组中的“发现”按钮
 # context: summary under the Hide the Discover button in Groups switch
@@ -3648,6 +3742,8 @@ Black, or your Background color, in dark mode. Turn it off for Facebook's own da
 3-dot menu order for reels	Reels 三点菜单的顺序
 # context: summary of a 3-dot menu order row with nothing picked (#705)
 As Facebook has it. Tap to pick the rows that go on top, in the order you want.	按 Facebook 的设置。点按选择要放在顶部的项目，按你想要的顺序。
+# context: added to the summary of the reel menu's 3-dot menu order row
+The buttons you get when you hold down a reel follow this order too.	长按短视频时出现的按钮也按此顺序排列。
 # context: summary of a 3-dot menu order row; %1$s is the picked rows' names joined (#705)
 On top, in this order: %1$s. Each row moves within its own part of the menu, and the rest keep Facebook's order.	放在顶部，按此顺序：%1$s。每个项目只在菜单中自己的部分内移动，其余项目保持 Facebook 的顺序。
 # context: title of the 3-dot menu order list; a tap on a row not on top puts it on top, a tap on one on top moves it up (#705)
@@ -3738,10 +3834,19 @@ Delete your posts in bulk	批量删除你的帖子
 Keeps a list of the posts of yours that your own profile shows while you scroll it, so you can pick some and delete them. Nothing is deleted until you tap Delete under the list.	在你滚动自己的主页时，记下其中显示的你的帖子，方便你挑选一些删除。在你点按列表下方的“删除”之前，不会删除任何内容。
 # context: row title under the Delete your posts in bulk switch; opens a number box for the most posts deleted in one day (#635)
 Deletes a day	每天删除数
-# context: message of the Deletes a day number box; %1$s and %2$s are the smallest and largest numbers allowed (1 and 500), %3$s the number used when it's blank (50) (#635)
-The most posts deleted in one day, from %1$s to %2$s. Leave it blank for %3$s.	一天内最多删除的帖子数，%1$s 到 %2$s。留空则为 %3$s。
-# context: summary of the Deletes a day row; %1$s is the number of posts (#635)
-Up to %1$s posts a day, one every 3 seconds.	每天最多 %1$s 条，每 3 秒删除一条。
+# context: message of the Deletes a day number box; %1$s and %2$s are the smallest and largest numbers allowed (1 and 50), %3$s the number used when it's blank (50) (#635)
+Posts and comment reviews share a daily limit of %1$s to %2$s. Leave it blank for %3$s.	帖子和评论审核共用每天的限额，可设为 %1$s 到 %2$s。留空则为 %3$s。
+# context: summary of the Deletes a day row; %1$s is the daily limit (#635)
+Up to %1$s a day, 3 seconds apart. After a failure, at most 25 a day, 5 seconds apart.	每天最多 %1$s 次，间隔 3 秒。失败后每天最多 25 次，间隔 5 秒。
+# context: comment review and the story archive in Your posts to delete (#635 and #564)
+Your comments	你的评论
+Review archived stories	查看已归档的快拍
+Open each archived story's menu to add it here. Confirm each deletion in Facebook.	打开每条已归档快拍的菜单，即可将其添加到这里。请在 Facebook 中逐条确认删除。
+Story archive	快拍存档
+Review next	查看下一条
+Hold your own comments to add them here when Facebook offers Delete. Confirm each one in Facebook.	长按自己的评论。如果 Facebook 菜单提供删除选项，评论就会显示在这里。请在 Facebook 中逐条确认删除。
+Couldn't open the story archive.	无法打开快拍存档。
+Daily limit reached.	已达每日上限。
 # context: row title under the Delete your posts in bulk switch, and the title of the list it opens (#635)
 Your posts to delete	要删除的你的帖子
 # context: summary of the Your posts to delete row (#635)
@@ -3791,5 +3896,54 @@ Saving the %1$d photos Facebook sent with the post.	正在保存随帖子发来�
 Saving %1$d photos...	正在保存 %1$d 张照片…
 # context: toast when an album's saves end, with how many photos were actually saved (#702)
 Photos saved: %1$d.	已保存照片：%1$d 张。
+Photos saved: %1$d of %2$d.	已保存照片：%1$d/%2$d 张。
 # context: Settings help sheet: what a screen reader says for the two small phone pictures of what a setting changes. %1$s is the setting's name, %2$s the first picture's label (such as Off), %3$s the second's (such as On).
 Picture: %1$s, %2$s, then %3$s	图片：%1$s，%2$s，然后 %3$s
+Story priorities	快拍优先级
+Pick people or Pages from your Stories tray. Lower numbers come first the next time it loads.	在快拍栏中选择用户或公共主页。下次加载时，数字越小越靠前。
+Open Home to load some stories, then come back here.	请先打开首页加载快拍，然后返回这里。
+No priority	无优先级
+If someone sent you a ready-made APK, patch Facebook yourself with Morphe Manager before signing in.	如果有人发给你已修改的 APK，请在登录前使用 Morphe Manager 自行给 Facebook 打补丁。
+Fewest views	最少观看次数
+Fewest comments	最少评论数
+Hide reels below this number on the Reels tab. Enter 1 to %1$s or leave it blank to turn this filter off. A missing count won't hide a reel.	在 Reels 选项卡中隐藏低于此数值的短视频。输入 1 到 %1$s 之间的数字，留空即可关闭筛选。没有相关数据的短视频仍会显示。
+Minimum view count of %1$s.	至少 %1$s 次观看。
+Minimum comment count of %1$s.	至少 %1$s 条评论。
+Reel buttons in a row	横排短视频按钮
+Reel buttons in the accent color	短视频按钮使用强调色
+Moves the buttons beside a reel into a row above the caption. They stay on the side if there isn't room.	将短视频侧边的按钮移到说明上方排成一行。空间不足时仍显示在侧边。
+Uses your accent color for the buttons on reels and their counts. Works in a row or on the side.	短视频按钮和计数使用强调色，横排和侧边布局均适用。
+Review sent requests	查看已发送的请求
+On Sent Requests, pick the friend requests to cancel. Facebook gets one cancellation every 3 seconds, up to 50 a day.	在“已发送的请求”中选择要取消的加好友请求。每 3 秒向 Facebook 提交一次取消操作，每天最多 50 次。
+Cancel selected	取消所选请求
+Daily cancellation limit reached.	已达到每日取消次数上限。
+The list changed. Review sent requests again.	列表已更改。请重新查看已发送的请求。
+Keep story order	保持快拍顺序
+New stories go to the end until you pull to refresh Home or restart Facebook. Your story priorities still apply.	新快拍会排在末尾，直到你下拉刷新首页或重启 Facebook。你设置的快拍优先级仍然有效。
+Local profile badge	本机个人主页徽章
+Shows a blue check beside your name the next time you open your profile. Only you see it on this phone. It doesn't verify your account.	下次打开自己的个人主页时，姓名旁边会显示一个蓝色对勾。只有你能在这部手机上看到它。它不会让你的账号获得认证。
+# context: switch title; Stories is Facebook's name for them, and the shortcut opens Facebook's page with only stories
+Stories shortcut	“快拍”快捷方式
+Stories isn't available in this build.	此版本中没有“快拍”。
+Adds Stories, a page with nothing but stories, to the menu you get by holding Facebook's icon, if there's room, and a Stories row in Settings and privacy. Existing shortcuts stay.	如果有空位，把“快拍”（只有快拍的页面）添加到长按 Facebook 图标时出现的菜单中，并在“设置和隐私”中添加一行“快拍”。现有的快捷方式保留。
+Adds Stories, a page with nothing but stories, to the menu you get by holding Facebook's icon, if there's room. Existing shortcuts stay.	如果有空位，把“快拍”（只有快拍的页面）添加到长按 Facebook 图标时出现的菜单中。现有的快捷方式保留。
+Facebook opens on a page with only stories. Back goes to Home.	Facebook 会打开只有快拍的页面。按返回键会回到主页。
+# context: switch title; the stories row is the strip of stories at the top of Home
+Keep my place in the stories row	保持我在快拍栏中的位置
+The stories row on Home stays where you left it when you close a story. Tapping Home or pulling down to refresh still takes you back to the start.	关闭快拍后，主页的快拍栏会停在你离开时的位置。点按主页或下拉刷新仍会回到开头。
+# context: switch title; Facebook covers some photos and videos with a "Sensitive content" warning and a button, and this shows them without it
+Skip sensitive content covers	跳过敏感内容遮挡
+# context: summary of that switch
+Photos and videos Facebook hides behind a content warning show right away, with nothing to tap first. Videos can start playing by themselves. Posts with an age limit or a fact check stay covered.	Facebook 用警告遮住的照片和视频会直接显示，不用先点任何按钮。视频可能会自动播放。有年龄限制或事实核查的帖子仍会被遮住.
+# context: title of a row under Marketplace, and of the list it opens; the list holds people and shops whose listings are hidden
+Sellers to hide	要隐藏的卖家
+# context: summary of Sellers to hide while no seller is picked; them is the seller of that listing
+Open someone's listing in Marketplace, then pick them here to keep their listings out of the feed and search results.	先在 Marketplace 中打开某位卖家的商品，再在这里选中该卖家，动态和搜索结果中就不会再出现其商品.
+# context: short message when Sellers to hide is tapped before any listing was opened; keep it under two short lines
+Open a listing in Marketplace first.	请先在 Marketplace 中打开一件商品.
+# context: in the check before a settings file is imported; names the list Sellers to hide
+Your list of Marketplace sellers to hide will be empty.	你要隐藏的 Marketplace 卖家列表将为空.
+# context: in the check before a settings file is imported; %1$d is always 1
+Your list of Marketplace sellers to hide will hold %1$d seller.	你要隐藏的 Marketplace 卖家列表将包含 %1$d 位卖家.
+# context: in the check before a settings file is imported; %1$d is a number
+Your list of Marketplace sellers to hide will hold %1$d sellers.	你要隐藏的 Marketplace 卖家列表将包含 %1$d 位卖家.

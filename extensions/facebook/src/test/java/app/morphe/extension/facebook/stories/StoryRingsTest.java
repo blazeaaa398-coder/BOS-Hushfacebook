@@ -68,7 +68,93 @@ public class StoryRingsTest {
         @Override public boolean hasUnwatched(Object bucket) { return true; }
         @Override public void publishWatched(Object bucket, String bucketId) { }
         @Override public String ownerId(Object bucket) { return ((Played) bucket).owner; }
+        @Override public String ownerPicture(Object bucket) {
+            return "https://scontent.xx.fbcdn.net/v/t39.30808-1/443344_" + ownerId(bucket) + "_9888889_n.jpg?size=80";
+        }
     };
+
+    private static final class Component implements app.morphe.extension.facebook.profile.BloksNode {
+        final android.util.SparseArray<Object> attributes = new android.util.SparseArray<>();
+
+        @Override public android.util.SparseArray<?> hushfacebookAttributes() { return attributes; }
+        @Override public int hushfacebookFacts() { return 0; }
+        @Override public void hushfacebookSetFacts(int facts) { }
+    }
+
+    private static Component result(String asset) {
+        Component root = new Component();
+        Component image = root;
+        for (int i = 0; i < 5; i++) {
+            Component child = new Component();
+            image.attributes.put(32, Arrays.asList(child));
+            image = child;
+        }
+        image.attributes.put(41, "https://scontent-iad1.fbcdn.net/v/t39.30808-1/443344_" + asset + "_9888889_n.jpg?stp=s200");
+        image.attributes.put(73, "profile_picture");
+        return root;
+    }
+
+    private static final class RingBox extends android.graphics.drawable.ColorDrawable {
+        private final android.graphics.Paint edge = new android.graphics.Paint();
+        private final android.graphics.Paint fill = new android.graphics.Paint();
+
+        RingBox() {
+            edge.setStyle(android.graphics.Paint.Style.STROKE);
+            edge.setStrokeWidth(6);
+            edge.setColor(0xff5b71a7);
+            fill.setColor(0xff223355);
+        }
+    }
+
+    @Test
+    public void bloksSearchOwnsItsBorderOnlyUntilTheResultIsReused() {
+        grayWatchedAnonymously();
+        watch(new Played("123456789", "old", "last"), "old", "last");
+        Context app = RuntimeEnvironment.getApplication();
+        android.widget.FrameLayout avatar = new android.widget.FrameLayout(app);
+        android.widget.FrameLayout box = avatar;
+        for (int i = 0; i < 3; i++) {
+            android.widget.FrameLayout child = new android.widget.FrameLayout(app);
+            box.addView(child);
+            box = child;
+        }
+        avatar.setContentDescription("Profile photo with story ring, unseen story");
+        RingBox ring = new RingBox();
+        box.setBackground(ring);
+        StorySeen.useForTests(PLAYED);
+        assertFalse(app.getSharedPreferences(SeenBuckets.OWNERS_FILE, Context.MODE_PRIVATE)
+                .getAll().toString().contains("443344_"));
+        StoryRings.bindPicture(avatar, result("987654321"));
+        assertEquals(0xff5b71a7, ring.edge.getColor());
+
+        StoryRings.bindPicture(avatar, result("123456789"));
+        assertEquals(0xff979a9f, ring.edge.getColor());
+        assertEquals(0xff223355, ring.fill.getColor());
+        assertEquals("Profile photo with story ring, seen story", avatar.getContentDescription());
+        StoryRings.unbindPicture(avatar);
+        assertEquals("Profile photo with story ring, unseen story", avatar.getContentDescription());
+        assertEquals(0xff5b71a7, ring.edge.getColor());
+        StoryRings.bindPicture(avatar, result("987654321"));
+        assertEquals(0xff5b71a7, ring.edge.getColor());
+
+        Settings.HIDE_PROFILE_STORY_RINGS.save(true);
+        StoryRings.bindPicture(avatar, result("987654321"));
+        assertEquals(0, ring.edge.getColor());
+        StoryRings.bindPicture(avatar, null);
+        assertEquals(0xff5b71a7, ring.edge.getColor());
+        Settings.HIDE_PROFILE_STORY_RINGS.save(false);
+
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        StoryRings.bindPicture(avatar, result("123456789"));
+        assertEquals(0xff5b71a7, ring.edge.getColor());
+        PauseForTests.resume();
+        StorySeen.bucketMade(new Played("123456789", "old", "last", "new"));
+        shadowOf(Looper.getMainLooper()).idle();
+        StoryRings.bindPicture(avatar, result("123456789"));
+        assertEquals(0xff5b71a7, ring.edge.getColor());
+        StoryRings.unbindPicture(avatar);
+    }
+
 
     private static final long HOUR_MS = 60L * 60 * 1000;
 
@@ -232,6 +318,42 @@ public class StoryRingsTest {
 
         String line = statusLine();
         assertTrue(line, line.contains("Counted: " + StoryRings.PROFILE_RING_WATCHED + " 3"));
+    }
+
+    /** The ring a search result's render drawing [owner]'s picture ends up with, its ring state naming [bucket]. */
+    private static Object searchRing(String owner, String bucket, Object ring) {
+        StoryRings.ringOwner(owner);
+        StoryRings.ringState(bucket);
+        return StoryRings.profileRing(ring);
+    }
+
+    /**
+     * #666, pass 32 on the S22 (590): a Page's ring in search results stayed blue after its story
+     * was watched to the end here. A search result's render keeps an id of its own that isn't the
+     * owner a watch records, but its ring state holds the id of the story bucket a tap opens, and
+     * that grays the ring too, until the bucket gets a newer story. The next render on the thread
+     * doesn't keep the last one's bucket.
+     */
+    @Test
+    public void aSearchResultsRingGraysByTheBucketItOpens() {
+        grayWatchedAnonymously();
+        watch(new Played("page", "c1", "c2"), "c1", "c2");
+
+        assertSame("a search result opening the watched bucket", Ring.STORY_SEEN,
+                searchRing("result", "bucket-page", Ring.STORY_UNSEEN));
+        assertSame("a search result opening someone else's bucket", Ring.STORY_UNSEEN,
+                searchRing("result", "bucket-friend", Ring.STORY_UNSEEN));
+        assertSame("a search result with no bucket", Ring.STORY_UNSEEN, searchRing("result", null, Ring.STORY_UNSEEN));
+        searchRing("result", "bucket-page", Ring.STORY_UNSEEN);
+        assertSame("a later render took the last search result's bucket", Ring.STORY_UNSEEN,
+                ringOf("result", Ring.STORY_UNSEEN));
+
+        StorySeen.useForTests(PLAYED);
+        assertSame("after a restart", Ring.STORY_SEEN, searchRing("result", "bucket-page", Ring.STORY_UNSEEN));
+        StorySeen.bucketMade(new Played("page", "c1", "c2", "c3"));
+        shadowOf(Looper.getMainLooper()).idle();
+        assertSame("a newer story", Ring.STORY_UNSEEN, searchRing("result", "bucket-page", Ring.STORY_UNSEEN));
+        assertSame("a newer story, by its owner", Ring.STORY_UNSEEN, ringOf("page", Ring.STORY_UNSEEN));
     }
 
     @Test

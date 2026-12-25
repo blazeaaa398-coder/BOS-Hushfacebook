@@ -6,8 +6,10 @@ package app.morphe.patches.facebook.stories.tray
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
@@ -19,7 +21,6 @@ import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.addInstructionsAtControlFlowLabel
 import app.morphe.util.classDefForEachReferencing
-import app.morphe.util.executeBytecode
 import app.morphe.util.writersReaching
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -74,7 +75,7 @@ val storiesTrayCirclesPatch = patch(
     dependsOn(settingsPatch, facebookExtensionPatch)
     compatibleWith(*AppCompatibilities.facebook())
 
-    executeBytecode {
+    execute {
         requireStatusMethod("storiesTrayCircles")
         val render = storiesRowRender()
         val idIndex = trayIdIndex(render)
@@ -104,7 +105,7 @@ internal fun mentions(method: Method, text: String): Boolean =
     } == true
 
 /** The method that renders Home's stories row. */
-internal fun BytecodePatchContext.storiesRowRender(): Method {
+internal fun storiesRowRender(): Method {
     val found = mutableListOf<Method>()
     classDefForEachReferencing(strings = listOf(STORIES_ROW_RENDER)) { classDef ->
         if (classDef.type.startsWith(EXTENSION_CLASSES)) return@classDefForEachReferencing
@@ -135,7 +136,7 @@ internal fun trayIdIndex(render: Method): Int {
  * Whether [method] builds a pull-to-refresh wrapper around a new list: a method taking a Context
  * that calls the list's own constructor, or (589, `LX/03fG;->A0Z`) the Context constructor of a
  * class that extends the list. Up to 589 it's static and answers a class that extends
- * SwipeRefreshLayout. 590.1.0.55.111 (arm64 `LX/0an7;->ACv`, read 2026-12-12) builds it in an
+ * SwipeRefreshLayout. 590 (arm64 `LX/0an7;->ACv`, read 2026-12-12) builds it in an
  * instance method answering an Object, so there every value it returns has to be a wrapper it just
  * made. [superOf] answers a class's superclass, or null when the class isn't known.
  */
@@ -173,7 +174,7 @@ private fun answersNewWrapper(method: Method, code: List<Instruction>, superOf: 
 }
 
 /** Every container factory in the app. */
-internal fun BytecodePatchContext.trayContainerFactories(): List<Method> {
+internal fun trayContainerFactories(): List<Method> {
     val found = mutableListOf<Method>()
     // A factory calls the list's constructor, so it names the list's class. 589's builds a subclass of
     // the list and hands it to the wrapper's constructor, which takes the list by its class.
@@ -189,7 +190,7 @@ internal fun BytecodePatchContext.trayContainerFactories(): List<Method> {
 private fun MethodReference.signature(): String = "(${parameterTypes.joinToString("")})$returnType"
 
 /** The method [reference] names. */
-internal fun BytecodePatchContext.storiesMethod(reference: MethodReference): Method =
+internal fun storiesMethod(reference: MethodReference): Method =
     classDefBy(reference.definingClass).methods.single {
         it.name == reference.name && "(${it.parameterTypes.joinToString("")})${it.returnType}" == reference.signature()
     }
@@ -219,7 +220,7 @@ internal fun tileSizeHelperCall(render: Method): MethodReference? {
  * asking `LX/01yq;->A01`, read 2026-12-13). Where the helper asks the width through a static wrapper
  * ([tileWidthWrapperCalls]), the width is the call inside that wrapper.
  */
-internal fun BytecodePatchContext.rowTileWidthCall(render: Method): MethodReference {
+internal fun rowTileWidthCall(render: Method): MethodReference {
     val helper = tileSizeHelperCall(render)?.let { storiesMethod(it) } ?: render
     tileWidthCalls(helper).singleOrNull()?.let { return it }
     val wrapped = tileWidthWrapperCalls(helper).mapNotNull { wrapper ->

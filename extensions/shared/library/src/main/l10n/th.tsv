@@ -57,6 +57,8 @@ Download button on reels	ปุ่มดาวน์โหลดบน Reels
 Download failed. Try again in a moment.	ดาวน์โหลดไม่สำเร็จ โปรดลองอีกครั้งในอีกสักครู่
 Download feed and Watch videos	ดาวน์โหลดวิดีโอบนฟีดและ Watch
 Save any photo	บันทึกรูปภาพใดก็ได้
+Open photos at full size	เปิดรูปภาพขนาดเต็ม
+Opens photos at the biggest size Facebook has instead of about your screen's size, so you can zoom in further. Uses more data.	เปิดรูปภาพในขนาดใหญ่ที่สุดที่ Facebook มี แทนที่จะเป็นขนาดประมาณหน้าจอของคุณ คุณจึงซูมเข้าได้มากขึ้น ใช้อินเทอร์เน็ตมากขึ้น
 Shows Save photo on every photo you open, even where saving is turned off, and saves the biggest size. Off or paused, Facebook decides again.	แสดง "บันทึกรูปภาพ" ในทุกรูปภาพที่คุณเปิด แม้กระทั่งรูปที่ปิดการบันทึกไว้ และจะบันทึกด้วยขนาดที่ใหญ่ที่สุด หากปิดหรือหยุดชั่วคราว Facebook จะเป็นผู้กำหนดตามเดิม
 Download to phone	ดาวน์โหลดลงโทรศัพท์
 Downloading	กำลังดาวน์โหลด
@@ -216,6 +218,10 @@ Saved to the gallery in lower quality	บันทึกลงแกลเลอ
 Saved at %2$s, under 512 MB, to %1$s	บันทึกที่ %2$s ไม่เกิน 512 MB ไปยัง %1$s
 # context: a video save's end message when the best file was over 512 MB and a smaller one was saved instead; %1$s is the smaller file's quality, such as 480p
 Saved to the gallery at %1$s, under 512 MB	บันทึกลงแกลเลอรีที่ %1$s ไม่เกิน 512 MB
+# context: a video save's end message when the saved picture is below the quality picked or the one Facebook offered; %1$s is the folder, %2$s the saved quality, such as 360p, %3$s the quality it fell short of, such as 1080p
+Saved at %2$s, not %3$s, to %1$s	บันทึก %2$s แทน %3$s ไปยัง %1$s
+# context: a video save's end message when the saved picture is below the quality picked or the one Facebook offered; %1$s is the saved quality, such as 360p, %2$s the quality it fell short of, such as 1080p
+Saved to the gallery at %1$s, not %2$s	บันทึกลงแกลเลอรีเป็น %1$s แทน %2$s
 Saved. Restart Facebook to see the change.	บันทึกแล้ว เริ่มต้น Facebook ใหม่อีกครั้งเพื่อดูการเปลี่ยนแปลง
 Saves your switches and download choices to a file, to back up or copy to another phone. Pause, Debug logging and the update check aren't included.	บันทึกการตั้งค่าสวิตช์และตัวเลือกการดาวน์โหลดของคุณลงในไฟล์ เพื่อสำรองข้อมูลหรือคัดลอกไปยังโทรศัพท์เครื่องอื่น ทั้งนี้จะไม่รวมการหยุดชั่วคราว การบันทึกข้อมูลดีบัก และการตรวจสอบการอัปเดต
 # The release check: its switch and Check now row under Updates, the status card's line about a newer release, and what a failed try says.
@@ -351,7 +357,7 @@ Stops Facebook sending usage statistics in the background and running its on-pho
 # context: switch title under Privacy; camera roll means the photos and videos saved on the phone, and sharing suggestions is Facebook's own feature name, so use Facebook's wording in your language if you know it
 Hold back camera roll processing	ระงับการประมวลผลม้วนฟิล์ม
 # context: description of that switch; the report is a count of the photos and videos on the phone
-Stops the camera roll processing behind sharing suggestions, which goes through your photos and videos and uploads photos and details about them, and stops the report of how many you have. Restart Facebook to see the change.	หยุดการประมวลผลม้วนฟิล์มเบื้องหลังการแนะนำการแชร์ ซึ่งจะตรวจสอบรูปภาพและวิดีโอของคุณ พร้อมทั้งอัปโหลดรูปภาพและรายละเอียดเกี่ยวกับสิ่งเหล่านั้น รวมถึงหยุดการรายงานจำนวนรูปภาพและวิดีโอที่คุณมี เริ่มต้น Facebook ใหม่อีกครั้งเพื่อดูการเปลี่ยนแปลง
+Prevents the scans and uploads for Facebook's “Get creative ideas made for you by allowing camera roll cloud processing” setting. Also stops Facebook from reporting how many photos and videos you have. Restart Facebook to apply.	ป้องกันการสแกนและอัปโหลดสำหรับการตั้งค่า “รับไอเดียสร้างสรรค์สำหรับคุณโดยอนุญาตให้ประมวลผลรูปภาพในม้วนฟิล์มบนคลาวด์” ของ Facebook และป้องกันไม่ให้ Facebook รายงานจำนวนรูปภาพและวิดีโอของคุณ เปิด Facebook ใหม่เพื่อใช้การเปลี่ยนแปลง
 # context: switch title under Privacy; the motion sensors are the phone's accelerometer and the like
 Hold back motion sensors	ระงับเซ็นเซอร์การเคลื่อนไหว
 # context: description of that switch; shake to report is Facebook's own feature (shake the phone to report a problem), so use Facebook's wording in your language if you know it; a flashlight shake is a phone gesture that turns the flashlight on
@@ -403,7 +409,7 @@ With %1$s on, Facebook will open on %2$s.	เมื่อเปิด %1$s แ�
 # context: switch title under Opening Facebook; Following is Facebook's feed of the friends, Pages and groups you follow, and Home is the tab
 Following feed on Home	ฟีดกำลังติดตามบนหน้าหลัก
 # context: summary of that switch; the ranked feed is the one Facebook orders for you, and the Feeds tab has its own filters
-Home shows the newest posts from friends, groups and Pages you follow, like All in the Feeds tab, or the filter you pick below. The Feeds tab's filters don't change.	หน้าหลักจะแสดงโพสต์ใหม่ล่าสุดจากเพื่อน กลุ่ม และเพจที่คุณติดตาม เช่นเดียวกับแท็บ "ทั้งหมด" ในฟีด หรือตัวกรองที่คุณเลือกด้านล่างนี้ ทั้งนี้ตัวกรองในแท็บฟีดจะไม่มีการเปลี่ยนแปลง
+Home shows the newest posts from friends, groups and Pages you follow, like All in the Feeds tab, or the filter you pick below. The Feeds tab's filters don't change. Facebook may leave the Reels row out of this feed.	หน้าหลักจะแสดงโพสต์ใหม่ล่าสุดจากเพื่อน กลุ่ม และเพจที่คุณติดตาม เช่นเดียวกับแท็บ "ทั้งหมด" ในฟีด หรือตัวกรองที่คุณเลือกด้านล่างนี้ ทั้งนี้ตัวกรองในแท็บฟีดจะไม่มีการเปลี่ยนแปลง Facebook อาจไม่แสดงแถว Reels ในฟีดนี้
 Jump to a section	ข้ามไปยังส่วนต่างๆ
 Go straight to one group of settings. Back returns to where you were.	ไปยังกลุ่มการตั้งค่าที่ต้องการได้โดยตรง ปุ่มย้อนกลับจะนำคุณกลับไปยังตำแหน่งเดิม
 # context: switch title under Downloads; on, every video save keeps to formats other apps accept
@@ -434,8 +440,8 @@ Hide chat list promotions	ซ่อนแบนเนอร์โปรโมท
 Hides the banners at the top of Chats, like the one asking you to turn on notifications.	ซ่อนแบนเนอร์ที่ด้านบนของแชท เช่น แบนเนอร์ที่ขอให้คุณเปิดการแจ้งเตือน
 # context: switch title under Chats; Meta AI is Meta's assistant and keeps its name; the button sits beside the search box at the top of Chats and on Chats' search screen
 Hide the Meta AI button in Chats	ซ่อนปุ่ม Meta AI ในแชท
-# context: summary of that switch; your chats with Meta AI are conversations with the assistant, which stay in the list
-Removes the Meta AI button beside the search box in Chats, at the top of the list and on the search screen. The search box stays, and so do your chats with Meta AI.	นำปุ่ม Meta AI ข้างช่องค้นหาในแชท ด้านบนสุดของรายการ และในหน้าจอค้นหาออก ช่องค้นหาจะยังคงอยู่ รวมถึงแชทของคุณกับ Meta AI ด้วย
+# context: summary of that switch; your chats with Meta AI are conversations with the assistant, which stay in the list; Muse is Meta's agent, a brand name kept as is, with a round button and a chat of its own
+Removes the Meta AI button beside the search box in Chats, at the top of the list and on the search screen. The Muse button and chat go too. The search box stays, and so do your chats with Meta AI.	นำปุ่ม Meta AI ข้างช่องค้นหาในแชท ด้านบนสุดของรายการ และในหน้าจอค้นหาออก ปุ่มและแชท Muse จะหายไปด้วย ช่องค้นหาจะยังคงอยู่ รวมถึงแชทของคุณกับ Meta AI ด้วย
 # context: switch title under Chats; on, Facebook's Messenger icon opens the Messenger app
 Open the Messenger app	เปิดแอพ Messenger
 # context: summary of that switch; Messenger is the app's name, Chats is Facebook's own chat screen as named above
@@ -527,6 +533,15 @@ Open every reply thread	เปิดทุกเธรดการตอบก�
 Comments show their replies right away, so there's no View replies to tap.	ความคิดเห็นจะแสดงการตอบกลับทันที จึงไม่ต้องแตะ "ดูการตอบกลับ"
 # context: switch title under Comments; it makes an open reply thread load the rest of its replies by itself as the list is scrolled
 Load whole reply threads	โหลดเธรดการตอบกลับทั้งหมด
+Open missing replies on the web	เปิดการตอบกลับที่หายไปบนเว็บ
+When you tap View replies and Facebook sends none back, the comment opens on Facebook's website, right in the app. You're signed out there, so it works for public posts.	เมื่อคุณแตะ "ดูการตอบกลับ" แล้ว Facebook ไม่ส่งอะไรกลับมา ความคิดเห็นจะเปิดบนเว็บไซต์ของ Facebook ในแอปเลย ที่นั่นคุณไม่ได้เข้าสู่ระบบ จึงใช้ได้กับโพสต์สาธารณะ
+Facebook sent no replies. Opened on the web.	Facebook ไม่ได้ส่งการตอบกลับมา เปิดบนเว็บแล้ว
+# context: a toast after a tap on View replies led to a post that a visitor who is not signed in may not see
+Only public posts show replies on the web.	บนเว็บเห็นการตอบกลับได้เฉพาะโพสต์สาธารณะ
+# context: a toast after View replies came up empty; Android System WebView is the name of an app in the Play Store
+No replies. Update Android System WebView.	ไม่มีการตอบกลับ อัปเดต Android System WebView
+# context: the title over Facebook's website when it opens inside the app for missing replies; the reader is not signed in on it
+Facebook's website, signed out	เว็บไซต์ Facebook แบบไม่ได้เข้าสู่ระบบ
 # context: summary of that switch; View more replies is the row Facebook shows under an open thread that has more replies to load
 An open reply thread keeps loading as you scroll, so there's no View more replies to tap.	เธรดการตอบกลับที่เปิดอยู่จะโหลดอย่างต่อเนื่องเมื่อคุณเลื่อนดู จึงไม่ต้องแตะ "ดูการตอบกลับเพิ่มเติม"
 # context: switch title under Comments; it makes the comments Facebook folds behind its View hidden comments row load by themselves, as a tap on that row would
@@ -774,7 +789,7 @@ Hides Meta AI cards between posts and cards promoting the Vibes app. People's po
 Hide AI character posts	ซ่อนโพสต์ตัวละคร AI
 Hides posts featuring Meta's AI characters, the chatbots people make with Meta AI Studio. Off by default, since it hasn't been tried on a real feed yet.	ซ่อนโพสต์ที่มีตัวละคร AI ของ Meta ซึ่งเป็นแชทบอทที่ผู้คนสร้างขึ้นด้วย Meta AI Studio ปิดไว้โดยค่าเริ่มต้นเนื่องจากยังไม่ได้รับการทดสอบบนฟีดจริง
 # context: summary of that switch; the AI label is the one Facebook shows next to the poster's name on such posts
-Also hides posts their creator labeled as made with AI, not just the ones Facebook detects itself. Off by default, since it hasn't been tried on a real feed yet.	ซ่อนโพสต์ที่ครีเอเตอร์ระบุว่าสร้างด้วย AI ด้วยเช่นกัน ไม่ใช่เฉพาะโพสต์ที่ Facebook ตรวจพบเอง ปิดไว้โดยค่าเริ่มต้นเนื่องจากยังไม่ได้รับการทดสอบบนฟีดจริง
+Also hides posts marked as AI by Facebook or their creator. It also hides posts from Pages Facebook labels as AI-generated, including shares. Off by default.	ซ่อนโพสต์ที่ Facebook หรือผู้สร้างระบุว่าสร้างด้วย AI รวมทั้งโพสต์จากเพจที่ Facebook ติดป้ายว่าสร้างด้วย AI แม้จะมีคนแชร์โพสต์นั้น ปิดไว้โดยค่าเริ่มต้น
 Return to regular Facebook	กลับสู่ Facebook ตามปกติ
 Restore the normal tabs at the next restart. Your other settings stay saved.	คืนค่าแท็บปกติเมื่อรีสตาร์ทครั้งถัดไป การตั้งค่าอื่นๆ ของคุณจะยังคงได้รับการบันทึกไว้
 Marketplace and Events only are off. Restart Facebook.	ปิดโหมดเฉพาะ Marketplace และงานกิจกรรมแล้ว รีสตาร์ท Facebook
@@ -1273,6 +1288,8 @@ Tap Resume, then restart Facebook.	แตะดำเนินการต่อ
 Turn off haptics	ปิดการตอบสนองแบบสัมผัส
 Stops the small vibrations Facebook makes when you tap or swipe. Your keyboard and phone vibrations aren't affected.	หยุดการสั่นเตือนเล็กๆ ที่ Facebook สร้างขึ้นเมื่อคุณแตะหรือปัด การสั่นของแป้นพิมพ์และโทรศัพท์จะไม่ได้รับผลกระทบ
 Turn off screen transitions	ปิดเอฟเฟกต์การเปลี่ยนหน้าจอ
+Black background for photos	พื้นหลังสีดำสำหรับรูปภาพ
+Show plain black around full-screen photos instead of a blurred copy of the photo.	แสดงพื้นหลังสีดำรอบรูปภาพแบบเต็มหน้าจอแทนสำเนาภาพเบลอ
 Tabs, the Menu, photos and screens that open over Facebook appear at once instead of sliding or zooming in. Swiping between tabs still works.	แท็บ เมนู รูปภาพ และหน้าจอที่เปิดขึ้นมาบน Facebook จะปรากฏขึ้นทันทีแทนที่จะเลื่อนหรือซูมเข้ามา การปัดสลับระหว่างแท็บจะยังคงใช้งานได้
 # context: switch title under Playback; Android's own name for the floating video window
 Picture-in-picture	การแสดงภาพซ้อนภาพ
@@ -1384,6 +1401,8 @@ With Save any photo on, a post with photos gets Save photo in its three-dot menu
 Search photo	ค้นหารูปภาพ
 Search photo with	ค้นหารูปภาพด้วย
 Search photo in post menus	ค้นหารูปภาพในเมนูโพสต์
+Copy text with Google Lens	คัดลอกข้อความด้วย Google Lens
+From the three-dot menu, pick an app to read text in one photo or the current video frame. Turn off Allow screenshots first.	เลือกแอปจากเมนูสามจุดเพื่ออ่านข้อความในรูปภาพหนึ่งรูปหรือเฟรมวิดีโอปัจจุบัน ปิดอนุญาตให้จับภาพหน้าจอก่อน
 With Save any photo on, a post with one photo gets Search photo in its three-dot menu. It hands the photo to the app you pick, such as Google Lens, to look up what's in it or copy its text.	เมื่อเปิด "บันทึกรูปภาพใดก็ได้" โพสต์ที่มีรูปภาพเดียวจะมี "ค้นหารูปภาพ" ในเมนูสามจุด ซึ่งจะส่งรูปภาพไปยังแอปที่คุณเลือก เช่น Google Lens เพื่อค้นหาสิ่งที่อยู่ในภาพหรือคัดลอกข้อความ
 No app on this phone can search with a photo	ไม่มีแอปบนโทรศัพท์เครื่องนี้ที่สามารถค้นหาด้วยรูปภาพได้
 Couldn't get this photo. Try again in a moment.	ไม่สามารถรับรูปภาพนี้ได้ โปรดลองอีกครั้งในอีกสักครู่
@@ -1449,6 +1468,8 @@ Hide the Menu tab badge	ซ่อนป้ายสัญลักษณ์แ�
 Hide the Groups tab badge	ซ่อนป้ายสัญลักษณ์แท็บกลุ่ม
 # context: switch that takes the new-item dot and count off every tab without a switch of its own
 Hide other tabs' badges	ซ่อนป้ายสัญลักษณ์ของแท็บอื่นๆ
+Hide tab sparkles	ซ่อนประกายบนแท็บ
+Hides the blue sparkles around Marketplace and other tabs. Dots and counts stay as you set them.	ซ่อนประกายสีน้ำเงินรอบ Marketplace และแท็บอื่นๆ การตั้งค่าจุดและตัวเลขยังคงเดิม
 # context: switch that keeps Facebook from putting its count on the launcher icon
 Hide the app icon count	ซ่อนจำนวนแจ้งเตือนบนไอคอนแอป
 # context: summary of the switch for the badges on every tab without a switch of its own
@@ -2095,6 +2116,10 @@ Comments will open at half height.	ความคิดเห็นจะเป
 Comments will open where Facebook stops them.	ความคิดเห็นจะเปิดที่ความสูงที่ Facebook กำหนด
 # context: switch title under Appearance; on, Android's status bar (clock, battery) is hidden on Facebook's main screen
 Hide the status bar	ซ่อนแถบสถานะ
+# context: switch title under Appearance, right under Hide the status bar; on, the Reels tab stops below the phone's camera cutout (notch or punch hole) while the status bar is hidden
+Keep reels below the camera	ให้ Reels อยู่ใต้กล้อง
+# context: description of the switch Keep reels below the camera; Hide the status bar is the switch above it, the camera is the notch or punch hole at the top of the screen
+With Hide the status bar on, the Reels tab stops below the phone's camera instead of running up under it.	เมื่อเปิดซ่อนแถบสถานะ แท็บ Reels จะหยุดอยู่ใต้กล้องของโทรศัพท์ ไม่เลื่อนขึ้นไปซ้อนกับกล้อง
 # context: summary of that switch; a swipe down from the top edge shows the bar briefly
 Takes the phone's status bar, with the time and battery, off Facebook's main screen, so the app gets the whole screen. Swipe down from the top edge to see it for a moment.	นำแถบสถานะของโทรศัพท์ที่มีเวลาและแบตเตอรี่ออกจากหน้าจอหลักของ Facebook เพื่อให้แอปใช้พื้นที่ได้เต็มหน้าจอ ปัดลงจากขอบด้านบนเพื่อดูแถบสถานะชั่วคราว
 Center the feed on big screens	จัดฟีดไว้ตรงกลางบนหน้าจอขนาดใหญ่
@@ -2109,6 +2134,8 @@ Replay feed videos in place	เล่นวิดีโอในฟีดซ้�
 Watch again at the end of a feed video plays it again right there, instead of opening it in Reels.	ปุ่ม "ดูอีกครั้ง" ที่ส่วนท้ายของวิดีโอในฟีดจะเล่นวิดีโอซ้ำตรงนั้นทันที แทนที่จะเปิดใน Reels
 # context: switch title under Reels and Watch; on, a video tapped in Facebook's Saved list plays in the regular video player instead of the Reels viewer
 Open saved videos in the video player	เปิดวิดีโอที่บันทึกไว้ในโปรแกรมเล่นวิดีโอ
+Sort saved collections A to Z	เรียงคอลเลกชันที่บันทึกไว้ตามตัวอักษร
+When you save a post or reel, show your collections in alphabetical order. Facebook can still suggest one at the top.	เมื่อบันทึกโพสต์หรือคลิป Reels คอลเลกชันจะแสดงตามลำดับตัวอักษร Facebook ยังแนะนำคอลเลกชันหนึ่งไว้ด้านบนได้
 # context: summary of that switch; Saved is Facebook's own list of things you saved, so use Facebook's name for it in your language if you know it
 A video you tap in Saved plays in the video player instead of Reels, where the next swipe is a suggested reel.	วิดีโอที่คุณแตะใน "รายการที่บันทึกไว้" จะเล่นในโปรแกรมเล่นวิดีโอแทน Reels ซึ่งการปัดครั้งถัดไปจะเป็น Reel แนะนำ
 # context: switch title under Reels and Watch; on, a reel opened from Facebook's Saved list goes on to the next saved video when it ends or is swiped past, instead of Facebook's suggested reels
@@ -2350,6 +2377,22 @@ Most liked	ถูกใจมากที่สุด
 Of the reels Facebook has loaded, the ones with the most reactions play first.	จากบรรดา Reels ที่ Facebook โหลดไว้ รายการที่มีการแสดงความรู้สึกมากที่สุดจะเล่นก่อน
 Of the reels Facebook has loaded, the newest posted play first.	จากบรรดา Reels ที่ Facebook โหลดไว้ รายการที่โพสต์ล่าสุดจะเล่นก่อน
 Reels order will be set to %1$s.	ลำดับของ Reels จะถูกตั้งค่าเป็น %1$s
+# context: switch title; on, groups open in the order picked in the list below it
+Default group order	ลำดับกลุ่มเริ่มต้น
+# context: summary of that switch; yours = the order you picked in that group's own sort menu
+Groups open in the order below. A group where you've picked another order keeps yours.	กลุ่มจะเปิดตามลำดับด้านล่าง กลุ่มที่คุณเลือกลำดับอื่นไว้จะใช้ลำดับของคุณต่อไป
+# context: title of the list below that switch
+Group order	ลำดับในกลุ่ม
+# context: entry of that list; Facebook's own name for this order in a group's sort menu
+Recent activity	กิจกรรมล่าสุด
+# context: entry of that list; Facebook's own name for this order in a group's sort menu: newest posts first
+New posts	โพสต์ใหม่
+# context: summary of the list when no order is picked
+Groups open in the order Facebook picks.	กลุ่มจะเปิดตามลำดับที่ Facebook เลือก
+# context: summary of the list; %1$s is one of the order names, as the group's sort menu shows it
+Groups open sorted by %1$s, where the group offers it.	กลุ่มจะเปิดโดยเรียงตาม %1$s (หากกลุ่มนั้นมีให้เลือก)
+# context: settings import preview; %1$s is one of the order names
+Group order will be set to %1$s.	ลำดับในกลุ่มจะถูกตั้งค่าเป็น %1$s
 Cast button on feed videos	ปุ่มแคสต์ในวิดีโอบนฟีด
 Adds a cast button to feed videos. It hands the video to a casting app you have, such as Web Video Caster, which sends it to your TV. Facebook has no casting of its own anymore.	เพิ่มปุ่มแคสต์ในวิดีโอบนฟีด โดยจะส่งต่อวิดีโอไปยังแอปแคสต์ที่คุณมี เช่น Web Video Caster ซึ่งจะส่งสัญญาณไปยังทีวีของคุณ ทั้งนี้ Facebook ไม่มีฟีเจอร์แคสต์ของตัวเองอีกต่อไปแล้ว
 Cast this video	แคสต์วิดีโอนี้
@@ -2362,9 +2405,12 @@ Ahead 10 seconds	ไปข้างหน้า 10 วินาที
 Playback speed	ความเร็วในการเล่น
 Adds buttons to feed videos that jump back or ahead 10 seconds, like Facebook's own player has. Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.	เพิ่มปุ่มในวิดีโอบนฟีดที่ข้ามย้อนกลับหรือไปข้างหน้า 10 วินาที เช่นเดียวกับโปรแกรมเล่นของ Facebook เอง วิดีโอถ่ายทอดสดและโฆษณาจะยังคงใช้การควบคุมของตัวเอง หากเปิด "แตะเพื่อเล่น" ไว้ จะต้องเปิด "การควบคุมวิดีโอในฟีด" ด้วยเช่นกัน
 Adds a button to feed videos that shows their speed. Each tap moves to the next one: 1x, 1.25x, 1.5x, 2x, then 0.5x. Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.	เพิ่มปุ่มในวิดีโอบนฟีดเพื่อแสดงความเร็ว การแตะแต่ละครั้งจะเปลี่ยนเป็นระดับถัดไป: 1x, 1.25x, 1.5x, 2x แล้วตามด้วย 0.5x วิดีโอถ่ายทอดสดและโฆษณาจะยังคงใช้การควบคุมของตัวเอง หากเปิด "แตะเพื่อเล่น" ไว้ จะต้องเปิด "การควบคุมวิดีโอในฟีด" ด้วยเช่นกัน
+Facebook's full screen player gets it too, at its top right. With Keep the video speed on, the speed you pick stays for the next videos.	เครื่องเล่นแบบเต็มหน้าจอของ Facebook ก็มีปุ่มนี้ด้วย ที่มุมขวาบน หากเปิด "คงความเร็ววิดีโอไว้" ความเร็วที่คุณเลือกจะคงอยู่สำหรับวิดีโอถัดไป
 Shows how far into a feed video you are at the left end of its seek bar, and how much is left at the right end. Needs Seek bar on feed videos on.	แสดงเวลาที่เล่นไปแล้วของวิดีโอบนฟีดที่ด้านซ้ายของแถบเลื่อน และเวลาที่เหลืออยู่ที่ด้านขวา จำเป็นต้องเปิด "แถบเลื่อนในวิดีโอบนฟีด"
 Full length on the seek bar	ความยาวทั้งหมดบนแถบเลื่อน
+Times together on the seek bar	เวลารวมกันบนแถบเลื่อน
 Shows a feed video's full length at the right end of its seek bar, in place of the time left. Needs Times on the seek bar on.	แสดงความยาวทั้งหมดของวิดีโอบนฟีดที่ด้านขวาของแถบเลื่อน แทนเวลาที่เหลืออยู่ จำเป็นต้องเปิด "เวลาบนแถบเลื่อน"
+Shows a feed video's time so far and its length together at the left end of its seek bar, like 0:03 / 2:27, in place of one at each end. Needs Times on the seek bar on.	แสดงเวลาที่เล่นไปแล้วและความยาวของวิดีโอบนฟีดรวมกันที่ด้านซ้ายของแถบเลื่อน เช่น 0:03 / 2:27 แทนการแสดงที่ปลายแต่ละด้าน จำเป็นต้องเปิด "เวลาบนแถบเลื่อน"
 Adds a button to feed videos that opens the video in Facebook's own full player, with all its controls. Live videos get it too. With Tap to play on, it needs Inline feed video controls on too.	เพิ่มปุ่มในวิดีโอบนฟีดเพื่อเปิดวิดีโอในโปรแกรมเล่นแบบเต็มของ Facebook พร้อมการควบคุมทั้งหมด วิดีโอถ่ายทอดสดจะได้รับปุ่มนี้ด้วยเช่นกัน หากเปิด "แตะเพื่อเล่น" ไว้ จะต้องเปิด "การควบคุมวิดีโอในฟีด" ด้วยเช่นกัน
 # context: switch title under Playback; on, the full player button sits in a feed video's bottom corner next to Facebook's speaker (mute) button
 Full player button by the speaker	ปุ่มโปรแกรมเล่นแบบเต็มข้างลำโพง
@@ -2826,12 +2872,15 @@ Like "%1$s". A change shows from the next reel.	เช่น "%1$s" การเ
 Reel post dates will show how long ago they were posted.	วันที่โพสต์ Reel จะแสดงว่าโพสต์ไปนานเท่าใดแล้ว
 Reel post dates will show the day they were posted.	วันที่โพสต์ Reel จะแสดงวันที่ที่โพสต์
 Hide pictures on the Blocked list	ซ่อนรูปภาพในรายการที่บล็อก
+Count blocked accounts	นับบัญชีที่ถูกบล็อก
+Count people as the Blocking page loads them. Scroll to the bottom for the full count.	นับจำนวนคนขณะที่หน้าการบล็อกโหลดรายชื่อ เลื่อนลงจนสุดเพื่อดูจำนวนทั้งหมด
+Blocked accounts	บัญชีที่ถูกบล็อก
 People you've blocked show without their profile pictures on the Blocking page in Facebook's settings. Reopen the page if it's already open.	บุคคลที่คุณบล็อกจะแสดงโดยไม่มีรูปโปรไฟล์ในหน้าการบล็อกในการตั้งค่าของ Facebook โปรดเปิดหน้านี้ใหม่อีกครั้งหากเปิดค้างไว้อยู่แล้ว
 Hide Up next on videos	ซ่อน "เรื่องถัดไป" ในวิดีโอ
 Takes the UP NEXT bar with the next video off the bottom of a video you open from the feed, and the empty space kept for it, so the seek bar stays at the bottom. A change shows from the next video you open.	นำแถบ "เรื่องถัดไป" (UP NEXT) พร้อมวิดีโอถัดไปออกจากด้านล่างของวิดีโอที่คุณเปิดจากฟีด รวมถึงพื้นที่ว่างที่เว้นไว้ เพื่อให้แถบเลื่อนยังคงอยู่ที่ด้านล่าง การเปลี่ยนแปลงจะมีผลตั้งแต่วิดีโอถัดไปที่คุณเปิด
-Icons look soft. Repatch with the 120-480dpi bundle.	ไอคอนไม่คมชัด แพตช์ใหม่ด้วยบันเดิล 120-480dpi
+Icons look soft. Repatch with the arm64-v8a bundle.	ไอคอนไม่คมชัด แพตช์ใหม่ด้วยบันเดิล arm64-v8a
 Icons look soft on this screen	ไอคอนดูไม่คมชัดบนหน้าจอนี้
-The Facebook you patched has no images made for this screen, so some icons are enlarged. Patch Facebook again from the (arm64-v8a) (120-480dpi) bundle on APKMirror, which has images for every screen.	Facebook ที่คุณแพตช์ไม่มีรูปภาพที่สร้างมาสำหรับหน้าจอนี้ ไอคอนบางส่วนจึงถูกขยายขนาด โปรดแพตช์ Facebook ใหม่อีกครั้งจากบันเดิล (arm64-v8a) (120-480dpi) บน APKMirror ซึ่งมีรูปภาพสำหรับทุกขนาดหน้าจอ
+The Facebook you patched has no images made for this screen, so some icons are enlarged. Patch Facebook again from the arm64-v8a bundle on APKMirror, which has images for every screen.	Facebook ที่คุณแพตช์ไม่มีรูปภาพที่สร้างมาสำหรับหน้าจอนี้ ไอคอนบางส่วนจึงถูกขยายขนาด โปรดแพตช์ Facebook ใหม่อีกครั้งจากบันเดิล arm64-v8a บน APKMirror ซึ่งมีรูปภาพสำหรับทุกขนาดหน้าจอ
 Let each post come back once	อนุญาตให้แต่ละโพสต์แสดงซ้ำได้หนึ่งครั้ง
 A post you scrolled past shows up one more time, and scrolling past it again hides it. Fewer posts go missing after a quick scroll.	โพสต์ที่คุณเลื่อนผ่านจะปรากฏขึ้นอีกหนึ่งครั้ง และการเลื่อนผ่านอีกครั้งจะซ่อนโพสต์นั้น ช่วยลดการพลาดโพสต์เมื่อเลื่อนดูอย่างรวดเร็ว
 There's no Facebook link in what you shared.	ไม่มีลิงก์ Facebook ในสิ่งที่คุณแชร์
@@ -2884,6 +2933,10 @@ Shows a bar along the bottom of a video story that you drag to move through it. 
 With Seek bar on stories on, the bar fades a few seconds after the story starts or you last touched it. A touch or a pause brings it back.	เมื่อเปิดใช้งาน "แถบเลื่อนในสตอรี่" แถบจะจางลงหลังจากสตอรี่เริ่มเล่นหรือสัมผัสครั้งล่าสุดไม่กี่วินาที สัมผัสหรือหยุดชั่วคราวเพื่อเรียกแถบกลับมา
 Clean mode	โหมดสะอาด
 Clean mode button on reels	ปุ่มโหมดสะอาดใน Reels
+# context: switch title; Not interested is the name of Facebook's own button
+Not interested button on reels	ปุ่มไม่สนใจใน Reels
+# context: summary of that switch; Not interested and Undo are Facebook's own words
+Adds a Not interested button beside reels. It does what Facebook's own Not interested does when you hold a reel down, Undo included.	เพิ่มปุ่มไม่สนใจข้าง Reels ทำงานเหมือนไม่สนใจของ Facebook เมื่อคุณกดค้างที่ Reel รวมถึงเลิกทำได้ด้วย
 Faint Clean mode button	ปุ่มโหมดสะอาดแบบจาง
 Facebook's button for leaving Clean mode shows faint, so the text in the video under it stays readable. It still works when you tap it.	ปุ่มของ Facebook สำหรับออกจากโหมดสะอาดจะแสดงแบบจาง ข้อความในวิดีโอที่อยู่ใต้ปุ่มจึงยังอ่านได้ ปุ่มยังใช้งานได้เมื่อคุณแตะ
 Adds a Clean mode button to the buttons down the side of a reel. Tap it to hide them, and Clean mode stays on as you swipe. Facebook's own Clean mode button brings them back.	เพิ่มปุ่มโหมดสะอาดในแถบปุ่มด้านข้างของ Reel แตะปุ่มเพื่อซ่อน และโหมดสะอาดจะยังคงเปิดใช้งานอยู่เมื่อคุณปัด ปุ่มโหมดสะอาดของ Facebook เองจะเรียกปุ่มเหล่านั้นกลับมา
@@ -2950,6 +3003,10 @@ Percent of its full height the rounded tab bar keeps, from %1$s to %2$s, trimmed
 The rounded tab bar keeps %1$s percent of its height.	แถบแท็บแบบโค้งมนจะคงความสูงไว้ %1$s เปอร์เซ็นต์
 # context: switch title under Appearance, right under Tab bar height; gives the rounded tab bar a glass look
 Glass tab bar	แถบแท็บแบบกระจก
+# context: switch title under Appearance with the tab bar switches; on, sliding a finger sideways along the tab bar opens each tab as the finger reaches it
+Slide along the tab bar	เลื่อนไปตามแถบแท็บ
+# context: description of the switch Slide along the tab bar
+Slide a finger sideways along the tab bar to move between tabs. Each tab opens as your finger gets to it, and the one under it stays open when you let go. A tap works as before.	เลื่อนนิ้วไปด้านข้างตามแถบแท็บเพื่อสลับแท็บ แต่ละแท็บจะเปิดเมื่อนิ้วของคุณไปถึง และแท็บที่อยู่ใต้นิ้วจะยังเปิดอยู่เมื่อปล่อยนิ้ว การแตะยังทำงานเหมือนเดิม
 # context: description of that switch; Rounded tab bar is the switch a few rows above it, the pill is that rounded tab bar, and the highlight is the faint pill behind the selected tab's icon
 With Rounded tab bar on, the pill gets a light glass edge and a soft shadow, and the highlight behind the tab you're on slides over when you pick another tab.	เมื่อเปิดแถบแท็บแบบโค้งมน แถบจะมีขอบกระจกสว่างและเงานุ่มนวล และไฮไลต์ด้านหลังแท็บที่คุณกำลังใช้งานจะเลื่อนไปยังแท็บที่คุณเลือก
 # context: title of a row under About that picks how long a dot marks settings an update added
@@ -3067,6 +3124,12 @@ Puts Playback speed on the menu's first page, with Save and Report, so it's one 
 # context: title of that row's list of checkboxes
 Hide from the 3-dot menus of posts, reels and stories	ซ่อนจากเมนูจุดสามจุดของโพสต์ Reels และสตอรี่
 Stories: %1$s	สตอรี่: %1$s
+# context: entry of the 3-dot menu items to hide list: a button Facebook shows when a reel is held down; %1$s is the button's name
+Long press: %1$s	กดค้าง: %1$s
+# context: name of a button Facebook shows when a reel is held down: hides the reel
+Hide	ซ่อน
+# context: name of a button Facebook shows when a reel is held down: its sound setting
+Reels sound	เสียง Reels
 Mute	ปิดเสียง
 Save photo or video	บันทึกรูปภาพหรือวิดีโอ
 Create a story	สร้างสตอรี่
@@ -3183,7 +3246,7 @@ Copy photo	คัดลอกรูปภาพ
 Long press to copy feed photos	กดค้างเพื่อคัดลอกรูปภาพในฟีดข่าว
 # context: description of that switch; Save any photo is the title of the Downloads switch it needs, Copy photo is the menu item the long press opens
 With Save any photo on, a long press on a photo in the feed offers Copy photo, which puts the photo on the clipboard to paste into a chat or another app.	เมื่อเปิด "บันทึกรูปภาพใดก็ได้" การกดค้างที่รูปภาพในฟีดข่าวจะแสดงคัดลอกรูปภาพ ซึ่งจะใส่รูปภาพไว้ในคลิปบอร์ดเพื่อวางในแชทหรือแอปอื่น
-# context: the eight switches under Hide posts with words you choose and Hide link posts that pick where each hides; Home, the Reels tab, the Groups tab and Pages are Facebook's own names for them
+# context: names of the places ticked in the lists Where your words work and Where link posts are hidden, shown where changed settings are listed; Home, the Reels tab and Pages are Facebook's own names for them
 Your words on Home	คำของคุณบนหน้าหลัก
 Your words on the Reels tab	คำของคุณในแท็บ Reels
 Your words in groups	คำของคุณในกลุ่ม
@@ -3192,14 +3255,29 @@ Link posts on Home	โพสต์ลิงก์บนหน้าหลัก
 Link reels on the Reels tab	Reels ที่มีลิงก์ในแท็บ Reels
 Link posts in groups	โพสต์ลิงก์ในกลุ่ม
 Link posts on profiles and Pages	โพสต์ลิงก์บนโปรไฟล์และเพจ
-Posts on Home, the feed Facebook opens on.	โพสต์บนหน้าหลัก ฟีดที่ Facebook เปิดขึ้นมาก่อน
-Reels on the Reels tab, going by their captions.	Reels ในแท็บ Reels ตามคำบรรยาย
-Posts in a group's feed, on the Groups tab and in a member's posts in a group. Posts waiting for an admin stay.	โพสต์ในฟีดของกลุ่ม ในแท็บกลุ่ม และในโพสต์ของสมาชิกในกลุ่ม โพสต์ที่รอผู้ดูแลยังคงอยู่
-Posts on people's profiles and on Pages.	โพสต์บนโปรไฟล์ของผู้คนและบนเพจ
-# context: the search results switches under Hide posts with words you choose and Hide link posts, which start off; search results is Facebook's own name for the page a search opens
+# context: the search results place of those two lists, which starts off; search results is Facebook's own name for the page a search opens
 Your words in search results	คำของคุณในผลการค้นหา
 Link posts in search results	โพสต์ลิงก์ในผลการค้นหา
-Posts in search results. Off to begin with, so what you search for still shows.	โพสต์ในผลการค้นหา ปิดไว้ตั้งแต่แรก เพื่อให้สิ่งที่คุณค้นหายังแสดงอยู่
+# context: the same for the list Where AI posts are hidden; AI posts are the ones Facebook marked or their creator labeled as made with AI
+AI posts on Home	โพสต์จาก AI บนหน้าหลัก
+AI posts in groups	โพสต์จาก AI ในกลุ่ม
+AI posts on profiles and Pages	โพสต์จาก AI บนโปรไฟล์และเพจ
+AI posts in search results	โพสต์จาก AI ในผลการค้นหา
+# context: titles of the three rows that open a list of places to tick, for the words, link posts and AI posts filters
+Where your words work	ที่ที่ใช้คำของคุณ
+Where link posts are hidden	ที่ที่ซ่อนโพสต์ลิงก์
+Where AI posts are hidden	ที่ที่ซ่อนโพสต์จาก AI
+# context: places in those lists, next to News feed and Groups; the Reels tab, profiles and Pages are Facebook's own
+Reels tab	แท็บ Reels
+Profiles and Pages	โปรไฟล์และเพจ
+Search results	ผลการค้นหา
+# context: note under those lists and in the row's summary; "stay" means the posts are still shown
+Facebook seldom marks posts in search results, so most of those stay.	Facebook แทบไม่ทำเครื่องหมายโพสต์ในผลการค้นหา โพสต์ส่วนใหญ่จึงยังคงอยู่
+Reels go by their captions, and posts waiting for a group admin stay.	Reels ดูจากคำบรรยาย และโพสต์ที่รอผู้ดูแลกลุ่มยังคงอยู่
+# context: summary of such a row with nothing ticked
+No place picked, so nothing is hidden.	ยังไม่ได้เลือกที่ใด จึงไม่ซ่อนอะไร
+# context: summary of such a row; the placeholder is the ticked places joined as a list, such as News feed and Groups
+Hides them in: %s.	ซ่อนใน: %s
 # context: title of the list under Video quality that picks how much of a video loads before it starts and while it plays
 Video buffer	บัฟเฟอร์วิดีโอ
 # context: the three sizes in the Video buffer list, from the least loaded ahead to the most
@@ -3263,6 +3341,8 @@ Copied. Pick a chat and paste it.	คัดลอกแล้ว เลือก
 Open your chats to pick one.	เปิดแชทเพื่อเลือกหนึ่งแชท
 Post date after the caption	วันที่โพสต์หลังคำบรรยาย
 With Show the post date on reels on, puts the date at the end of the caption instead of under the name, where the song and other labels crowd it. A change shows from the next reel.	เมื่อเปิด "แสดงวันที่โพสต์ใน Reels" จะแสดงวันที่ท้ายคำบรรยายแทนใต้ชื่อ ซึ่งมีเพลงและป้ายอื่นๆ แย่งที่อยู่ การเปลี่ยนแปลงจะมีผลตั้งแต่ Reel ถัดไป
+Pinch to hide reel buttons	ซ่อนปุ่ม Reels ด้วยสองนิ้ว
+Spread two fingers to hide this reel's buttons and caption. Pinch them together to bring both back. Pinch to zoom reels and Fill the screen with reels take priority.	กางสองนิ้วเพื่อซ่อนปุ่มและคำบรรยายของคลิปนี้ จีบนิ้วเข้าหากันเพื่อแสดงอีกครั้ง หากเปิด "จีบนิ้วเพื่อซูม Reels" หรือ "ให้ Reels เต็มหน้าจอ" ไว้ ระบบจะใช้การตั้งค่าเหล่านั้นก่อน
 Fill every reel	ให้ Reels ทุกอันเต็มหน้าจอ
 With Fill the screen with reels on, every reel fills the screen, even when that cuts a lot off the edges. Made for foldables and tablets, where most reels would keep their bars.	เมื่อเปิด "ให้ Reels เต็มหน้าจอ" Reels ทุกอันจะเต็มหน้าจอ แม้จะต้องตัดขอบออกไปมาก เหมาะสำหรับมือถือพับได้และแท็บเล็ต ที่ Reels ส่วนใหญ่จะยังมีแถบสีดำอยู่
 Chat background	พื้นหลังแชท
@@ -3502,6 +3582,8 @@ About your account	เกี่ยวกับบัญชีของคุณ
 Facebook doesn't allow changed versions of its app. So far we haven't seen any reports of Facebook accounts being banned for using these patches. Switches with a red ! change what the app tells Meta, so Meta can see when they're on. Leave those off if you'd rather keep that private.	Facebook ไม่อนุญาตให้ใช้แอปเวอร์ชันที่ดัดแปลง จนถึงตอนนี้เรายังไม่เห็นรายงานว่ามีบัญชี Facebook ถูกแบนเพราะใช้แพตช์เหล่านี้ สวิตช์ที่มีเครื่องหมาย ! สีแดงจะเปลี่ยนสิ่งที่แอปแจ้งให้ Meta ทราบ Meta จึงเห็นได้เมื่อเปิดอยู่ ปิดไว้หากคุณต้องการเก็บเรื่องนี้เป็นส่วนตัว
 # context: button that closes the notice under the settings header for good
 Got it	เข้าใจแล้ว
+Show About your account	แสดง “เกี่ยวกับบัญชีของคุณ”
+Puts the card about what Meta can see back at the top of this page.	นำการ์ดที่บอกว่า Meta เห็นอะไรได้บ้างกลับมาไว้ด้านบนของหน้านี้
 # context: red last line under a switch that changes what Facebook tells Meta
 Meta can see this.	Meta มองเห็นสิ่งนี้ได้
 # context: group name on the settings main page, over the feed, comments, stories and chats sections
@@ -3617,6 +3699,18 @@ Hides listings you can only have shipped, the ones with "Ships for" under the pr
 Hide eBay listings in Marketplace	ซ่อนรายการจาก eBay ใน Marketplace
 # context: summary of Hide eBay listings in Marketplace; eBay and Marketplace stay as brand names
 Hides the listings Facebook brings in from eBay from Marketplace's feed and search results. Listings people post on Facebook stay.	ซ่อนรายการที่ Facebook นำมาจาก eBay จากฟีดและผลการค้นหาของ Marketplace รายการที่ผู้คนโพสต์บน Facebook จะยังแสดงอยู่
+# context: a switch under Marketplace; made-up prices are numbers like $1 or $1,234 that sellers type when they do not want to say the price
+Hide made-up prices in Marketplace	ซ่อนราคาที่ตั้งมั่วใน Marketplace
+# context: summary of Hide made-up prices in Marketplace; the numbers are examples, keep the digits
+Hides listings priced at numbers sellers put in when they won't say the price, like $1, $123, $1,234 or $1,111, from Marketplace's feed and search results. Free listings stay.	ซ่อนสินค้าที่ผู้ขายใส่ตัวเลขไว้เพราะไม่อยากบอกราคา เช่น $1, $123, $1,234 หรือ $1,111 จากฟีดและผลการค้นหาของ Marketplace สินค้าฟรียังอยู่
+# context: a switch under Marketplace; it hides listings whose price is Free
+Hide free listings in Marketplace	ซ่อนสินค้าฟรีใน Marketplace
+# context: summary of Hide free listings in Marketplace; Free stuff is Facebook's own shortcut in Marketplace, described here in words since Facebook's own wording per language isn't known; the top price is the highest price in the search filter
+Hides listings marked Free from Marketplace's feed and search results. They still show when you open Free stuff, search for something free or set the top price to zero.	ซ่อนสินค้าฟรีจากฟีดและผลการค้นหาของ Marketplace แต่จะยังแสดงเมื่อคุณเปิดหน้าของฟรี ค้นหาของฟรี หรือตั้งราคาสูงสุดเป็นศูนย์
+# context: a switch under Marketplace; your words are the ones in the Words to hide list
+Hide listings with your words	ซ่อนสินค้าที่มีคำของคุณ
+# context: summary of Hide listings with your words; Words to hide, News feed and Words that keep a post are named as the settings name them
+Hides listings whose title has a word from your Words to hide list in News feed. Words that keep a post keep a listing too.	ซ่อนสินค้าที่ชื่อมีคำจากรายการคำที่จะซ่อนในฟีดข่าว คำที่ให้แสดงโพสต์ต่อไปจะให้แสดงสินค้าด้วย
 # context: a switch under News feed; it takes the Discover button out of the row of buttons at the top of the Groups tab (For you, Your groups, Posts, Discover). Use the same word for Discover as the Hide suggested groups in Discover row.
 Hide the Discover button in Groups	ซ่อนปุ่มค้นพบในกลุ่ม
 # context: summary under the Hide the Discover button in Groups switch
@@ -3653,6 +3747,8 @@ Black, or your Background color, in dark mode. Turn it off for Facebook's own da
 3-dot menu order for reels	ลำดับเมนูจุดสามจุดของ Reels
 # context: summary of a 3-dot menu order row with nothing picked (#705)
 As Facebook has it. Tap to pick the rows that go on top, in the order you want.	ตามที่ Facebook กำหนด แตะเพื่อเลือกรายการที่จะอยู่ด้านบน ตามลำดับที่คุณต้องการ
+# context: added to the summary of the reel menu's 3-dot menu order row
+The buttons you get when you hold down a reel follow this order too.	ปุ่มที่แสดงเมื่อคุณกดค้างที่ Reel จะเรียงตามลำดับนี้ด้วย
 # context: summary of a 3-dot menu order row; %1$s is the picked rows' names joined (#705)
 On top, in this order: %1$s. Each row moves within its own part of the menu, and the rest keep Facebook's order.	อยู่ด้านบนตามลำดับนี้: %1$s แต่ละรายการจะย้ายได้เฉพาะในส่วนของตัวเองในเมนู และรายการที่เหลือจะคงลำดับของ Facebook ไว้
 # context: title of the 3-dot menu order list; a tap on a row not on top puts it on top, a tap on one on top moves it up (#705)
@@ -3743,10 +3839,19 @@ Delete your posts in bulk	ลบโพสต์ของคุณทีละห
 Keeps a list of the posts of yours that your own profile shows while you scroll it, so you can pick some and delete them. Nothing is deleted until you tap Delete under the list.	เก็บรายการโพสต์ของคุณที่โปรไฟล์ของคุณแสดงขณะเลื่อนดู เพื่อให้คุณเลือกบางโพสต์แล้วลบได้ จะไม่มีอะไรถูกลบจนกว่าคุณจะแตะ ลบ ใต้รายการ
 # context: row title under the Delete your posts in bulk switch; opens a number box for the most posts deleted in one day (#635)
 Deletes a day	จำนวนที่ลบต่อวัน
-# context: message of the Deletes a day number box; %1$s and %2$s are the smallest and largest numbers allowed (1 and 500), %3$s the number used when it's blank (50) (#635)
-The most posts deleted in one day, from %1$s to %2$s. Leave it blank for %3$s.	จำนวนโพสต์สูงสุดที่ลบได้ในหนึ่งวัน ตั้งแต่ %1$s ถึง %2$s เว้นว่างไว้เพื่อใช้ %3$s
-# context: summary of the Deletes a day row; %1$s is the number of posts (#635)
-Up to %1$s posts a day, one every 3 seconds.	สูงสุด %1$s โพสต์ต่อวัน ทีละโพสต์ทุก 3 วินาที
+# context: message of the Deletes a day number box; %1$s and %2$s are the smallest and largest numbers allowed (1 and 50), %3$s the number used when it's blank (50) (#635)
+Posts and comment reviews share a daily limit of %1$s to %2$s. Leave it blank for %3$s.	โพสต์และการตรวจสอบความคิดเห็นใช้ขีดจำกัดร่วมกันที่ %1$s ถึง %2$s ครั้งต่อวัน เว้นว่างไว้เพื่อใช้ %3$s
+# context: summary of the Deletes a day row; %1$s is the daily limit (#635)
+Up to %1$s a day, 3 seconds apart. After a failure, at most 25 a day, 5 seconds apart.	สูงสุด %1$s ครั้งต่อวัน ห่างกัน 3 วินาที หากเกิดข้อผิดพลาดจะจำกัดที่ 25 ครั้งต่อวัน ห่างกัน 5 วินาที
+# context: comment review and the story archive in Your posts to delete (#635 and #564)
+Your comments	ความคิดเห็นของคุณ
+Review archived stories	ตรวจสอบสตอรี่ที่เก็บไว้
+Open each archived story's menu to add it here. Confirm each deletion in Facebook.	เปิดเมนูของสตอรี่แต่ละเรื่องในคลังเพื่อเพิ่มไว้ที่นี่ ยืนยันการลบทีละเรื่องใน Facebook
+Story archive	คลังสตอรี่
+Review next	ตรวจสอบรายการถัดไป
+Hold your own comments to add them here when Facebook offers Delete. Confirm each one in Facebook.	กดความคิดเห็นของคุณค้างไว้ หาก Facebook มีตัวเลือกลบ ความคิดเห็นนั้นจะปรากฏที่นี่ ยืนยันการลบทีละรายการใน Facebook
+Couldn't open the story archive.	เปิดคลังสตอรี่ไม่ได้
+Daily limit reached.	ถึงขีดจำกัดรายวันแล้ว
 # context: row title under the Delete your posts in bulk switch, and the title of the list it opens (#635)
 Your posts to delete	โพสต์ของคุณที่จะลบ
 # context: summary of the Your posts to delete row (#635)
@@ -3796,5 +3901,54 @@ Saving the %1$d photos Facebook sent with the post.	กำลังบันท�
 Saving %1$d photos...	กำลังบันทึก %1$d รูป...
 # context: toast when an album's saves end, with how many photos were actually saved (#702)
 Photos saved: %1$d.	บันทึกรูปแล้ว: %1$d รูป
+Photos saved: %1$d of %2$d.	บันทึกรูปแล้ว: %1$d จาก %2$d รูป
 # context: Settings help sheet: what a screen reader says for the two small phone pictures of what a setting changes. %1$s is the setting's name, %2$s the first picture's label (such as Off), %3$s the second's (such as On).
 Picture: %1$s, %2$s, then %3$s	ภาพ: %1$s, %2$s แล้ว %3$s
+Story priorities	ลำดับความสำคัญของสตอรี่
+Pick people or Pages from your Stories tray. Lower numbers come first the next time it loads.	เลือกคนหรือเพจจากแถบสตอรี่ เมื่อโหลดครั้งถัดไป หมายเลขที่น้อยกว่าจะแสดงก่อน
+Open Home to load some stories, then come back here.	เปิดหน้าหลักเพื่อโหลดสตอรี่ แล้วกลับมาที่นี่
+No priority	ไม่กำหนดลำดับ
+If someone sent you a ready-made APK, patch Facebook yourself with Morphe Manager before signing in.	หากมีคนส่งไฟล์ APK ที่แก้ไขแล้วมาให้ ให้ใช้ Morphe Manager แพตช์ Facebook ด้วยตัวเองก่อนเข้าสู่ระบบ
+Fewest views	จำนวนการดูขั้นต่ำ
+Fewest comments	จำนวนความคิดเห็นขั้นต่ำ
+Hide reels below this number on the Reels tab. Enter 1 to %1$s or leave it blank to turn this filter off. A missing count won't hide a reel.	ซ่อนคลิปในแท็บ Reels ที่มียอดต่ำกว่าจำนวนนี้ ป้อนตัวเลขตั้งแต่ 1 ถึง %1$s หรือเว้นว่างเพื่อปิดตัวกรอง ถ้าไม่มียอด คลิปจะยังแสดงอยู่
+Minimum view count of %1$s.	ยอดดูอย่างน้อย %1$s ครั้ง
+Minimum comment count of %1$s.	อย่างน้อย %1$s ความคิดเห็น
+Reel buttons in a row	เรียงปุ่ม Reels ในแนวนอน
+Reel buttons in the accent color	ใช้สีเน้นกับปุ่ม Reels
+Moves the buttons beside a reel into a row above the caption. They stay on the side if there isn't room.	ย้ายปุ่มด้านข้างมาเรียงเป็นแถวเหนือคำบรรยาย หากที่ว่างไม่พอ ปุ่มจะอยู่ด้านข้างตามเดิม
+Uses your accent color for the buttons on reels and their counts. Works in a row or on the side.	ใช้สีเน้นกับปุ่มและตัวเลขใน Reels ทั้งเมื่อเรียงเป็นแถวและอยู่ด้านข้าง
+Review sent requests	ตรวจสอบคำขอที่ส่งแล้ว
+On Sent Requests, pick the friend requests to cancel. Facebook gets one cancellation every 3 seconds, up to 50 a day.	เลือกคำขอเป็นเพื่อนที่จะยกเลิกในหน้าคำขอที่ส่งแล้ว Facebook จะได้รับการยกเลิกหนึ่งรายการทุก 3 วินาที สูงสุด 50 รายการต่อวัน
+Cancel selected	ยกเลิกรายการที่เลือก
+Daily cancellation limit reached.	ยกเลิกครบจำนวนที่กำหนดต่อวันแล้ว
+The list changed. Review sent requests again.	รายการเปลี่ยนไป โปรดตรวจสอบคำขอที่ส่งแล้วอีกครั้ง
+Keep story order	คงลำดับสตอรี่
+New stories go to the end until you pull to refresh Home or restart Facebook. Your story priorities still apply.	สตอรี่ใหม่จะอยู่ท้ายแถวจนกว่าคุณจะดึงหน้าหลักลงเพื่อรีเฟรชหรือเปิด Facebook ใหม่ ลำดับความสำคัญของสตอรี่ที่ตั้งไว้ยังคงใช้ได้
+Local profile badge	เครื่องหมายโปรไฟล์เฉพาะเครื่อง
+Shows a blue check beside your name the next time you open your profile. Only you see it on this phone. It doesn't verify your account.	เมื่อเปิดโปรไฟล์ของคุณครั้งถัดไป จะมีเครื่องหมายถูกสีฟ้าข้างชื่อคุณ มีแค่คุณที่เห็นบนโทรศัพท์เครื่องนี้ เครื่องหมายนี้ไม่ได้ยืนยันบัญชีของคุณ
+# context: switch title; Stories is Facebook's name for them, and the shortcut opens Facebook's page with only stories
+Stories shortcut	ทางลัดไปที่สตอรี่
+Stories isn't available in this build.	สตอรี่ไม่พร้อมใช้งานในบิลด์นี้
+Adds Stories, a page with nothing but stories, to the menu you get by holding Facebook's icon, if there's room, and a Stories row in Settings and privacy. Existing shortcuts stay.	เพิ่มสตอรี่ (หน้าที่มีแต่สตอรี่) ในเมนูเมื่อแตะไอคอน Facebook ค้างไว้ หากยังมีพื้นที่ว่าง และเพิ่มแถวสตอรี่ในการตั้งค่าและความเป็นส่วนตัว ทางลัดเดิมจะยังคงอยู่
+Adds Stories, a page with nothing but stories, to the menu you get by holding Facebook's icon, if there's room. Existing shortcuts stay.	เพิ่มสตอรี่ (หน้าที่มีแต่สตอรี่) ในเมนูเมื่อแตะไอคอน Facebook ค้างไว้ หากยังมีพื้นที่ว่าง ทางลัดเดิมจะยังคงอยู่
+Facebook opens on a page with only stories. Back goes to Home.	Facebook จะเปิดที่หน้าที่มีแต่สตอรี่ กดย้อนกลับเพื่อไปที่หน้าหลัก
+# context: switch title; the stories row is the strip of stories at the top of Home
+Keep my place in the stories row	คงตำแหน่งของฉันในแถวสตอรี่
+The stories row on Home stays where you left it when you close a story. Tapping Home or pulling down to refresh still takes you back to the start.	แถวสตอรี่ในหน้าหลักจะอยู่ตำแหน่งเดิมเมื่อคุณปิดสตอรี่ การแตะหน้าหลักหรือดึงลงเพื่อรีเฟรชยังคงพาคุณกลับไปที่จุดเริ่มต้น
+# context: switch title; Facebook covers some photos and videos with a "Sensitive content" warning and a button, and this shows them without it
+Skip sensitive content covers	ข้ามหน้าปิดเนื้อหาละเอียดอ่อน
+# context: summary of that switch
+Photos and videos Facebook hides behind a content warning show right away, with nothing to tap first. Videos can start playing by themselves. Posts with an age limit or a fact check stay covered.	รูปภาพและวิดีโอที่ Facebook ซ่อนไว้หลังคำเตือนจะแสดงทันทีโดยไม่ต้องแตะอะไรก่อน วิดีโออาจเริ่มเล่นเอง โพสต์ที่จำกัดอายุหรือมีการตรวจสอบข้อเท็จจริงจะยังถูกปิดไว้
+# context: title of a row under Marketplace, and of the list it opens; the list holds people and shops whose listings are hidden
+Sellers to hide	ผู้ขายที่จะซ่อน
+# context: summary of Sellers to hide while no seller is picked; them is the seller of that listing
+Open someone's listing in Marketplace, then pick them here to keep their listings out of the feed and search results.	เปิดสินค้าของใครสักคนใน Marketplace แล้วเลือกผู้ขายคนนั้นที่นี่ เพื่อไม่ให้สินค้าของเขาแสดงในฟีดและผลการค้นหา
+# context: short message when Sellers to hide is tapped before any listing was opened; keep it under two short lines
+Open a listing in Marketplace first.	เปิดสินค้าใน Marketplace ก่อน
+# context: in the check before a settings file is imported; names the list Sellers to hide
+Your list of Marketplace sellers to hide will be empty.	รายชื่อผู้ขายใน Marketplace ที่จะซ่อนของคุณจะว่างเปล่า
+# context: in the check before a settings file is imported; %1$d is always 1
+Your list of Marketplace sellers to hide will hold %1$d seller.	รายชื่อผู้ขายใน Marketplace ที่จะซ่อนของคุณจะมี %1$d คน
+# context: in the check before a settings file is imported; %1$d is a number
+Your list of Marketplace sellers to hide will hold %1$d sellers.	รายชื่อผู้ขายใน Marketplace ที่จะซ่อนของคุณจะมี %1$d คน

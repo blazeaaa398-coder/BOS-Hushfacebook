@@ -4,8 +4,10 @@
  */
 package app.morphe.patches.facebook.downloads.photo
 
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.document
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.facebook.downloads.video.GRAPHQL_STORY_ATTACHMENT
 import app.morphe.patches.facebook.downloads.video.IMMUTABLE_LIST
@@ -15,12 +17,13 @@ import app.morphe.patches.facebook.downloads.video.postMenu
 import app.morphe.patches.facebook.downloads.video.postMenuHelper
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
 import app.morphe.patches.facebook.feed.postmenu.postMenuSheetHookPatch
+import app.morphe.patches.facebook.media.hdr.textureVideoPatch
+import app.morphe.patches.facebook.media.resume.videoStartsPatch
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
 import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.classDefForEachReferencing
-import app.morphe.util.executeBytecode
 import app.morphe.util.executeResources
 import org.w3c.dom.Document
 import org.w3c.dom.Element
@@ -102,6 +105,9 @@ internal val SUBATTACHMENTS_FIELD = "subattachments".hashCode()
  * extension's FeedPhotoCopy wraps each screen's window callback from the settings patch's activity
  * callbacks, and puts the photo on the clipboard through the provider [declarePhotoSearchProvider]
  * declares.
+ *
+ * Its sixth switch has a photo you open load the biggest copy Meta's CDN has instead of one about as
+ * wide as the screen (#725, FullSizePhotoAnchors.kt), so there's more to see when you zoom in.
  */
 @Suppress("unused")
 val downloadPhotoPatch = patch(
@@ -109,16 +115,17 @@ val downloadPhotoPatch = patch(
     name = "Download any photo",
     description = "Shows Save photo on every photo you open, even where the poster turned saving off, and saves " +
         "the largest size so you get the best copy. A long press on a comment with a photo or GIF in it offers Save " +
-        "photo or Save GIF. On by default. Turn it off in Hushfacebook settings > Downloads.",
+        "photo or Save GIF. On by default. Turn it off in Hushfacebook settings > Downloads, where Open photos at " +
+        "full size, off at first, opens photos at the biggest size Facebook has instead of about your screen's size.",
     default = true,
 ) {
     category("Downloads")
     // The post menu sheet's hook puts Download first's Save photo on the menu's first page (#603).
-    dependsOn(settingsPatch, facebookExtensionPatch, photoSearchProviderPatch, commentSheetDialogPatch,
-        postMenuSheetHookPatch)
+    dependsOn(settingsPatch, facebookExtensionPatch, photoSearchProviderPatch, commentSheetDialogPatch, textureVideoPatch,
+        postMenuSheetHookPatch, videoStartsPatch)
     compatibleWith(*AppCompatibilities.facebook())
 
-    executeBytecode {
+    execute {
         // The post menu's anchors are found before either hook goes in, so a build without one
         // fails whole instead of keeping the photo hooks with no switch in settings.
         val addPostMenuItem = postMenuPhotoItem()
@@ -134,6 +141,7 @@ val downloadPhotoPatch = patch(
         addCommentPhotoRow()
         addListingPhoto()
         addListingTouches()
+        openPhotosAtFullSize()
         enableStatus("photoDownload")
     }
 }
@@ -142,7 +150,7 @@ val downloadPhotoPatch = patch(
  * Finds the post menu's Save photo item, which the extension shows only while its switch is on.
  * Nothing changes until the step it returns runs.
  */
-internal fun BytecodePatchContext.postMenuPhotoItem(): () -> Unit {
+internal fun postMenuPhotoItem(): () -> Unit {
     val menu = postMenu()
     val subattachments = graphQlGetter(GRAPHQL_STORY_ATTACHMENT, IMMUTABLE_LIST, SUBATTACHMENTS_FIELD, "subattachments")
     val helper = postMenuHelper(
@@ -155,7 +163,7 @@ internal fun BytecodePatchContext.postMenuPhotoItem(): () -> Unit {
 }
 
 /** Puts the switch on every photo-menu read of `can_viewer_download` and wraps Save photo's action. */
-internal fun BytecodePatchContext.unlockPhotoSave() {
+internal fun unlockPhotoSave() {
     val gated = mutableListOf<Pair<String, String>>()
     val actions = mutableListOf<Pair<String, String>>()
     // Every gate checks the literal Video type. getBooleanValue is common across unrelated

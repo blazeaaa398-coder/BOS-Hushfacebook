@@ -82,14 +82,48 @@ public class PhotoMenuItemTest {
             assertTrue("a save never finished", System.nanoTime() < deadline);
             Thread.sleep(10);
         }
+        PhotoFormat.readsAvifForTests = null;
+        PhotoSave.resizerForTests = null;
         MediaDownload.policyForTests = null;
         MediaDownload.detailsForTests = null;
         PauseForTests.resume();
         Settings.DOWNLOAD_PHOTOS.resetToDefault();
         Settings.POST_MENU_PHOTO_SAVE.resetToDefault();
         Settings.POST_MENU_PHOTO_SEARCH.resetToDefault();
+        Settings.COPY_TEXT_LENS.resetToDefault();
         Settings.POST_MENU_DOWNLOAD_FIRST.resetToDefault();
         HookStatus.clear();
+    }
+
+    @Test
+    public void menuAndAlbumSavesUseTheSamePortraitAsTheViewer() {
+        String base = PhotoMenuItemForTests.image(1) + "&cstp=mx1530x2048&ctp=d2_q65_s";
+        GraphQLMedia portrait = PhotoMenuItemForTests.photo(1);
+        portrait.with("imageHigh", new TreeJNI().with("uri", base + "1080x1446").number("width", 1080).number("height", 1446));
+        GraphQLStoryAttachment attachment = new GraphQLStoryAttachment(portrait);
+        GraphQLStory post = new GraphQLStory(null, attachment);
+        int[] calls = {0};
+        PhotoFormat.readsAvifForTests = true;
+        PhotoSave.resizerForTests = (uri, w, h) -> {
+            calls[0]++;
+            return android.net.Uri.parse(base + w + "x" + h);
+        };
+        assertTrue(PhotoMenuItem.holdsPhoto(post, ATTACHMENTS, MEDIA, ATTACHED_STORY, SUBATTACHMENTS));
+        assertEquals("drawing the row never requests a bigger copy", 0, calls[0]);
+        String best = base + "1530x2048";
+        assertEquals(best, PhotoSave.saveAddress(portrait));
+        Settings.POST_MENU_PHOTO_SEARCH.save(true);
+        PhotoMenuItem.Photo single = PhotoMenuItem.photosOf(post, ATTACHMENTS, MEDIA, ATTACHED_STORY, SUBATTACHMENTS).get(0);
+        assertEquals(best, single.url);
+        assertEquals(base + "1080x1446", single.searchUrl);
+        GraphQLStory album = new GraphQLStory(null, new GraphQLStoryAttachment(null, attachment,
+                new GraphQLStoryAttachment(PhotoMenuItemForTests.photo(2))));
+        List<PhotoMenuItem.Photo> photos = PhotoMenuItem.photosOf(album, ATTACHMENTS, MEDIA, ATTACHED_STORY, SUBATTACHMENTS);
+        assertEquals(best, photos.get(0).url);
+        assertEquals(PhotoMenuItemForTests.image(2), photos.get(1).url);
+        assertEquals("a later album page", best, PhotoMenuItem.photoOf(portrait, album).url);
+        PhotoFormat.readsAvifForTests = false;
+        assertEquals(base + "1080x1446", PhotoMenuItem.photoOf(portrait, post).url);
     }
 
     private static String title(Menu menu, int at) {
@@ -101,6 +135,28 @@ public class PhotoMenuItemTest {
         PhotoMenuItem.add(menu, new View(context), item, VideoMenuItemForTests.ICON,
                 ATTACHMENTS, MEDIA, ATTACHED_STORY, SUBATTACHMENTS);
         return menu;
+    }
+
+    @Test
+    public void copyTextOnlyOffersAnEligiblePhotoAndNeverASecureWindow() {
+        android.app.Activity screen = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        context = screen;
+        Settings.POST_MENU_PHOTO_SAVE.save(false);
+        GraphQLMedia photo = PhotoMenuItemForTests.photo(1);
+        GraphQLStoryAttachment post = new GraphQLStoryAttachment(photo);
+        assertEquals(2, filled(post).size());
+        Settings.COPY_TEXT_LENS.save(true);
+        assertEquals("no explicit permission", 2, filled(post).size());
+        photo.holding("can_viewer_download", true);
+        assertEquals(3, filled(post).size());
+        assertNull("opening a menu shouldn't send anything", Shadows.shadowOf(screen).getNextStartedActivity());
+        photo.holding("is_view_once", true);
+        assertEquals("view once", 2, filled(post).size());
+        photo.holding("is_view_once", false).holding("should_show_profile_picture_guard", true);
+        assertEquals("guarded profile photo", 2, filled(post).size());
+        photo.holding("should_show_profile_picture_guard", false);
+        screen.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        assertEquals(2, filled(post).size());
     }
 
     private static String added(Menu menu) {
@@ -330,7 +386,7 @@ public class PhotoMenuItemTest {
         List<PhotoMenuItem.Photo> photos = PhotoMenuItem.photosOf(album(2), ATTACHMENTS, MEDIA, ATTACHED_STORY, SUBATTACHMENTS);
         try (SaveSlotsForTests ignored = SaveSlotsForTests.holdAll(context)) {
             Shadows.shadowOf(Looper.getMainLooper()).idle();
-            ShadowToast.reset();
+            SettingsContextRule.forgetToasts();
             // The saves holding the slots are counted too.
             int before = saved.size();
 

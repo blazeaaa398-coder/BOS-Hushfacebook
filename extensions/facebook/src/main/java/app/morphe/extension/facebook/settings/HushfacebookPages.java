@@ -36,6 +36,7 @@ import android.widget.TextView;
 
 import java.util.Set;
 
+import app.morphe.extension.facebook.misc.OpenScreen;
 import app.morphe.extension.facebook.navigation.HiddenTabs;
 import app.morphe.extension.facebook.navigation.TabBadges;
 import app.morphe.extension.facebook.coexist.MessengerLinkCheck;
@@ -200,6 +201,8 @@ final class HushfacebookPages {
                                 + "and your profile. Menu still shows what's new when you open it.")
                         : L10n.t("No dot or count on this tab. Its page still shows what's new when you open it.")));
             }
+            tabs.addPreference(toggle(context, Settings.HIDE_TAB_SPARKLES,
+                    L10n.t("Hides the blue sparkles around Marketplace and other tabs. Dots and counts stay as you set them.")));
             tabs.addPreference(toggle(context, Settings.HIDE_APP_ICON_COUNT,
                     L10n.t("No number on Facebook's app icon. Notifications still arrive. Some launchers add their own count, "
                             + "which this can't remove.")));
@@ -330,10 +333,18 @@ final class HushfacebookPages {
             appearance.addPreference(toggle(context, Settings.GLASS_TAB_BAR,
                     L10n.t("With Rounded tab bar on, the pill gets a light glass edge and a soft shadow, and the "
                             + "highlight behind the tab you're on slides over when you pick another tab.")));
+            // Read on every touch, and the screen in front is watched as it changes (#744).
+            appearance.addPreference(toggle(context, Settings.SLIDE_TAB_BAR,
+                    L10n.t("Slide a finger sideways along the tab bar to move between tabs. Each tab opens as your "
+                            + "finger gets to it, and the one under it stays open when you let go. A tap works as before.")));
             // Asked as the main screen gets its focus back, so a change shows when these settings close.
             appearance.addPreference(toggle(context, Settings.HIDE_STATUS_BAR,
                     L10n.t("Takes the phone's status bar, with the time and battery, off Facebook's main screen, so "
                             + "the app gets the whole screen. Swipe down from the top edge to see it for a moment.")));
+            // Asked as Facebook pads the main screen for the status bar, which each tab change asks for (#745).
+            appearance.addPreference(toggle(context, Settings.REELS_BELOW_CAMERA,
+                    L10n.t("With Hide the status bar on, the Reels tab stops below the phone's camera instead of "
+                            + "running up under it.")));
             // Asked as the main screen lays itself out and gets its focus back, so a change shows
             // when these settings close (#531).
             appearance.addPreference(toggle(context, Settings.CENTER_FEED_ON_BIG_SCREENS,
@@ -368,6 +379,10 @@ final class HushfacebookPages {
             appearance.addPreference(toggle(context, Settings.TURN_OFF_SCREEN_TRANSITIONS,
                     L10n.t("Tabs, the Menu, photos and screens that open over Facebook appear at once instead of sliding or "
                             + "zooming in. Swiping between tabs still works.")));
+            if (app.morphe.extension.facebook.misc.ScreenTransitions.hasPhotoBackgrounds()) {
+                appearance.addPreference(toggle(context, Settings.BLACK_AROUND_PHOTOS,
+                        L10n.t("Show plain black around full-screen photos instead of a blurred copy of the photo.")));
+            }
         }
         subheading(appearance, L10n.t("App icon and header"));
         if (build.contains(PatchFamily.APP_ICON)) {
@@ -610,7 +625,7 @@ final class HushfacebookPages {
     /** Opens the Ko-fi page, or says no app here can, as Source code and issues does. */
     static void openSupport(Context context) {
         try {
-            context.startActivity(supportIntent());
+            OpenScreen.start(context, supportIntent());
         } catch (ActivityNotFoundException | SecurityException missing) {
             // No browser, or none switched on. Uncaught, Android's exception closed Facebook.
             Logger.printInfo(() -> "No app opened the support link");

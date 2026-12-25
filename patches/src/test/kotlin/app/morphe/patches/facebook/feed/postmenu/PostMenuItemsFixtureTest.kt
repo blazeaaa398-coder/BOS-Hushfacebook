@@ -228,17 +228,24 @@ class PostMenuItemsFixtureTest {
                 assertTrue("$name: ${render.definingClass}->render hands no two rows on", rowsAt != null)
                 // 588 and 589 hand the rows to a static column right away (589's Android 9 column takes no closing
                 // boolean); 589's 707827143 probe build built its column with a constructor a few moves on.
-                // 590 reads the rows from the children builder it added both to, then the same static column.
-                assertEquals("$name: the column right after the rows", Opcode.INVOKE_STATIC, render.code()[rowsAt!!].opcode)
-                assertEquals("$name: the rows read", if (version.startsWith("590.")) Opcode.IGET_OBJECT else Opcode.MOVE_RESULT_OBJECT,
+                // 591 reads the rows from the children builder it added both to, as 590 did, and copies them into its
+                // column's constructor, a few moves on. Its Android 9 build hands them to the static column right away.
+                if (version.startsWith("591.") && !name.contains("-minapi")) {
+                    val column = render.code().drop(rowsAt!!).first { it.called() != null }
+                    assertTrue("$name: the column after the rows, ${column.called()}",
+                        column.opcode == Opcode.INVOKE_DIRECT_RANGE && column.called()!!.contains("-><init>(") && column.called()!!.endsWith("Ljava/util/List;Z)V"))
+                } else {
+                    assertEquals("$name: the column right after the rows", Opcode.INVOKE_STATIC, render.code()[rowsAt!!].opcode)
+                }
+                assertEquals("$name: the rows read", if (version.startsWith("591.") && !name.contains("-minapi")) Opcode.IGET_OBJECT else Opcode.MOVE_RESULT_OBJECT,
                     render.code()[rowsAt - 1].opcode)
 
                 val pool = (loggerClasses + ExtensionDex.classDef(SETTINGS_STATUS)).associateByTo(mutableMapOf()) { it.type }
                 pool += FixtureDex.classes(bundle, setOf(render.definingClass, titles.single()))
                 val context = PatchContexts.of(pool.values)
-                val header = context.findReelPreferenceHeader()
+                val header = findReelPreferenceHeader()
                 assertEquals("$name: the patch finds the same render", "${render.definingClass}->render", "${header.render.definingClass}->${header.render.name}")
-                context.hookReelPreferenceHeader(header)
+                hookReelPreferenceHeader(header)
 
                 val patched = context.mutableClassDefBy(render.definingClass).methods
                     .single { readsBothTitles(it, titles.single()) }.code()
@@ -283,10 +290,10 @@ class PostMenuItemsFixtureTest {
                 val pool = (loggerClasses + ExtensionDex.classDef(SETTINGS_STATUS)).associateByTo(mutableMapOf()) { it.type }
                 pool += FixtureDex.classes(bundle, setOf(builder.definingClass, sheet.model))
                 val context = PatchContexts.of(pool.values)
-                val found = context.findReelRowBuilder(sheet)
+                val found = findReelRowBuilder(sheet)
                 assertEquals("$name: the patch finds the same builder", "${builder.definingClass}->${builder.name}",
                     "${found.definingClass}->${found.name}")
-                context.hookReelRowBuilder(found, sheet)
+                hookReelRowBuilder(found, sheet)
 
                 val original = builder.code()
                 val patched = context.mutableClassDefBy(builder.definingClass).method(builder).code()
@@ -333,11 +340,11 @@ class PostMenuItemsFixtureTest {
                 val pool = (loggerClasses + ExtensionDex.classDef(SETTINGS_STATUS)).associateByTo(mutableMapOf()) { it.type }
                 pool += FixtureDex.classes(bundle, setOf(builder.definingClass, sheet.model, layout.definingClass))
                 val context = PatchContexts.of(pool.values)
-                val rowBuilder = context.findReelRowBuilder(sheet)
-                val found = context.findReelSheetLayout(sheet, rowBuilder)
+                val rowBuilder = findReelRowBuilder(sheet)
+                val found = findReelSheetLayout(sheet, rowBuilder)
                 assertEquals("$name: the patch finds the same layout", "${layout.definingClass}->${layout.name}",
                     "${found.definingClass}->${found.name}")
-                context.hookReelSheetLayout(found, rowBuilder, sheet)
+                hookReelSheetLayout(found, rowBuilder, sheet)
 
                 val original = layout.code()
                 val patched = context.mutableClassDefBy(layout.definingClass).method(layout).code()

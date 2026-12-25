@@ -4,6 +4,7 @@
  */
 package app.morphe.extension.facebook.profile;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Parcel;
@@ -18,12 +19,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.Future;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import app.morphe.extension.facebook.download.PostDetails;
 import app.morphe.extension.facebook.profile.BulkDelete.Item;
@@ -49,8 +50,8 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * <p>A delete goes through the helper Facebook's own post menu Delete runs (the one that names
  * itself DeleteStoryHelper), with the parameters that menu sends: the post's legacy API id, its id,
  * and LOCAL_AND_SERVER. The patch fills {@link #deleteStory} with that helper and {@link #userSession}
- * with one of Facebook's Context-to-session lookups. Comments aren't offered yet: Facebook deletes a
- * comment through a mutation built inside its comment menu, with nothing a stub can call.
+ * with one of Facebook's Context-to-session lookups. Comments and archived stories keep their own
+ * native confirmations only while the window that offered them is alive.
  */
 public final class OwnPosts {
     static final String FAMILY = FamilyNames.DELETE_OWN_POSTS;
@@ -98,9 +99,9 @@ public final class OwnPosts {
     /** Your posts seen so far, by id, in the order they were first seen. */
     private static final Map<String, Item> KEPT_POSTS = new LinkedHashMap<>();
 
-    /** The signed-in account's id, once read. */
+    /** The account whose posts are in the review list. Guarded by OwnPosts.class. */
     @Nullable
-    private static volatile String viewer;
+    private static String viewer;
 
     private OwnPosts() {
     }
@@ -124,9 +125,12 @@ public final class OwnPosts {
             HookStatus.bound(FAMILY, HOOK);
             String you = viewerId != null ? viewerId : viewer();
             if (you == null) return;
+            selectViewer(you);
             Item item = reader.read(unit, you);
             if (item == null) return;
-            if (keep(item)) HookStatus.counted(FAMILY, KEPT);
+            synchronized (OwnPosts.class) {
+                if (you.equals(viewer) && keep(item)) HookStatus.counted(FAMILY, KEPT);
+            }
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, HOOK, failure);
         }
@@ -177,16 +181,35 @@ public final class OwnPosts {
         return line.substring(0, end).trim() + "...";
     }
 
-    /** The signed-in account's id, read once through the filled session lookup, or null. */
     @Nullable
     static String viewer() {
-        String known = viewer;
-        if (known != null) return known;
         Context context = Utils.getContext();
         if (context == null || !patched()) return null;
         String id = StorySeen.account(userSession(context));
-        if (id != null && id.matches("\\d{1,20}")) viewer = id;
-        return viewer;
+        return id != null && id.matches("\\d{1,20}") ? id : null;
+    }
+
+    private static synchronized void selectViewer(@Nullable String id) {
+        if (id == null || !id.equals(viewer)) {
+            KEPT_POSTS.clear();
+            viewer = id;
+        }
+    }
+
+    /** The account can change without another timeline row being drawn. */
+    public static List<Item> reviewList() {
+        try {
+            String id = switchedOn() ? viewer() : null;
+            synchronized (OwnPosts.class) {
+                selectViewer(id);
+                List<Item> items = kept();
+                OwnComments.appendTo(items, id);
+                return items;
+            }
+        } catch (RuntimeException failure) {
+            HookStatus.threw(FAMILY, HOOK, failure);
+            return Collections.emptyList();
+        }
     }
 
     // ------------------------------------------------------------------ the list
@@ -218,6 +241,8 @@ public final class OwnPosts {
     /** Empties the list and forgets the account, for tests. */
     static synchronized void clear() {
         KEPT_POSTS.clear();
+        OwnComments.clear();
+        OwnArchivedStories.clear();
         viewer = null;
     }
 
@@ -238,13 +263,32 @@ public final class OwnPosts {
      * leaves the list. Throws when Facebook says no or doesn't answer in time.
      */
     static boolean deleteNow(Item item) throws Exception {
-        if (item.kind == Kind.COMMENT || item.legacyId == null) return false;
+        return deleteNow(item, () -> true);
+    }
+
+    private static boolean deleteNow(Item item, BooleanSupplier approved) throws Exception {
+        if (item.kind.needsReview() || item.legacyId == null) return false;
         Context context = Utils.getContext();
         if (context == null || !patched()) return false;
-        Object future = onMain(() -> deleteStory(params(item.legacyId, item.id), userSession(context), null));
-        if (!(future instanceof Future)) return false;
-        ((Future<?>) future).get(ANSWER_SECONDS, TimeUnit.SECONDS);
-        forget(item.id);
+        Object future = onMain(() -> {
+            if (!approved.getAsBoolean() || !switchedOn()) return null;
+            Object session = userSession(context);
+            String id = StorySeen.account(session);
+            synchronized (OwnPosts.class) {
+                if (id == null || !id.equals(viewer) || KEPT_POSTS.get(item.id) != item) return null;
+            }
+            return deleteStory(params(item.legacyId, item.id), session, null);
+        });
+        if (!(future instanceof Future)) throw new CancellationException();
+        try {
+            ((Future<?>) future).get(ANSWER_SECONDS, TimeUnit.SECONDS);
+        } catch (CancellationException refused) {
+            // Facebook received this one, so it still counts.
+            return false;
+        }
+        synchronized (OwnPosts.class) {
+            if (KEPT_POSTS.get(item.id) == item) forget(item.id);
+        }
         return true;
     }
 
@@ -272,28 +316,29 @@ public final class OwnPosts {
     @Nullable
     static Object onMain(MainCall call) throws Exception {
         if (Utils.isCurrentlyOnMainThread()) return call.call();
-        AtomicReference<Object> answer = new AtomicReference<>();
-        AtomicReference<Exception> failed = new AtomicReference<>();
-        CountDownLatch done = new CountDownLatch(1);
-        Utils.runOnMainThread(() -> {
-            try {
-                answer.set(call.call());
-            } catch (Exception failure) {
-                failed.set(failure);
-            } finally {
-                done.countDown();
-            }
-        });
-        if (!done.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("the main thread didn't start the delete");
-        if (failed.get() != null) throw failed.get();
-        return answer.get();
+        FutureTask<Object> task = new FutureTask<>(call::call);
+        Utils.runOnMainThread(task);
+        try {
+            return task.get(10, TimeUnit.SECONDS);
+        } finally {
+            // A stalled UI must not send a queued delete after its worker timed out.
+            task.cancel(false);
+        }
     }
 
     /** The Deleter a run uses: Facebook's delete, its failures logged without the post's id or words. */
-    public static BulkDelete.Deleter deleter() {
+    public static BulkDelete.Deleter deleter(BooleanSupplier approved, @Nullable Activity host) {
         return item -> {
             try {
-                return deleteNow(item);
+                if (item.kind.needsReview()) {
+                    Object opened = onMain(() -> approved.getAsBoolean() && (item.kind == Kind.ARCHIVE
+                            ? OwnArchivedStories.review(item, viewer(), host) : OwnComments.review(item, viewer(), host)));
+                    if (!Boolean.TRUE.equals(opened)) throw new CancellationException();
+                    return true;
+                }
+                return deleteNow(item, approved);
+            } catch (CancellationException stopped) {
+                throw stopped;
             } catch (Exception failure) {
                 Logger.printInfo(() -> FAMILY + ": Facebook didn't delete a post: " + failure.getClass().getSimpleName());
                 throw failure;
@@ -301,13 +346,21 @@ public final class OwnPosts {
         };
     }
 
-    /** A clock that steps a run on its own background thread, so waiting for Facebook never holds the screen. */
-    public static BulkDelete.Clock clock() {
-        ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(task -> {
+    /** The next list shares the same worker so it cannot race an earlier request for the last slot. */
+    private static class Worker {
+        static final ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, task -> {
             Thread thread = new Thread(task, "Hushfacebook delete your posts");
             thread.setDaemon(true);
             return thread;
         });
+        static {
+            executor.setKeepAliveTime(30L, TimeUnit.SECONDS);
+            executor.allowCoreThreadTimeOut(true);
+        }
+    }
+
+    /** Wait for Facebook off the UI thread. */
+    public static BulkDelete.Clock clock() {
         return new BulkDelete.Clock() {
             @Override
             public long now() {
@@ -316,7 +369,7 @@ public final class OwnPosts {
 
             @Override
             public void after(long delayMs, Runnable step) {
-                worker.schedule(step, delayMs, TimeUnit.MILLISECONDS);
+                Worker.executor.schedule(step, delayMs, TimeUnit.MILLISECONDS);
             }
         };
     }
@@ -344,6 +397,18 @@ public final class OwnPosts {
                 SharedPreferences store = store();
                 if (store != null) store.edit().putLong("day", day).putInt("count", count).apply();
             }
+
+            @Override
+            public long warningDay() {
+                SharedPreferences store = store();
+                return store == null ? 0L : store.getLong("warning_day", 0L);
+            }
+
+            @Override
+            public void warn(long today) {
+                SharedPreferences store = store();
+                if (store != null) store.edit().putLong("warning_day", today).apply();
+            }
         }, TimeZone.getDefault());
     }
 
@@ -351,6 +416,12 @@ public final class OwnPosts {
     private static SharedPreferences store() {
         Context context = Utils.getContext();
         return context == null ? null : context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+    }
+
+    /** Bound to the viewer who opened the list. A signed-out or changed account cannot use it. */
+    public static BooleanSupplier reviewOwner() {
+        String owner = switchedOn() ? viewer() : null;
+        return () -> owner != null && switchedOn() && owner.equals(viewer());
     }
 
     // ------------------------------------------------------------------ what the patch fills in

@@ -7,8 +7,11 @@
 package app.morphe.extension.facebook.settings;
 
 import android.content.Context;
+import android.content.pm.InstallSourceInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -23,8 +26,8 @@ import app.morphe.extension.shared.L10n;
  * The card under the main page's header that says, in plain words, what using a changed Facebook
  * means for an account (HushGram's RiskNotice and riskNotice()). It claims only what's been seen:
  * no reports of Facebook accounts banned for these patches so far, and the switches with a red !
- * are ones Meta can see. Got it at its end takes it away at once and for good. Only the main page
- * ever shows it.
+ * are ones Meta can see. Got it at its end takes it away at once, until Show About your account at
+ * the end of the main page brings it back. Only the main page ever shows it.
  */
 final class RiskNotice {
     static final String TAG = "hushfacebook_risk_notice";
@@ -40,6 +43,28 @@ final class RiskNotice {
     static boolean dismissed(Context context) {
         return context.getSharedPreferences(SettingsNavigation.VIEW_STORE, Context.MODE_PRIVATE)
                 .getBoolean(DISMISSED, false);
+    }
+
+    /** Forgets Got it, so the main page shows the card again (#691: nothing brought it back). */
+    static void bringBack(Context context) {
+        context.getSharedPreferences(SettingsNavigation.VIEW_STORE, Context.MODE_PRIVATE).edit()
+                .remove(DISMISSED).apply();
+    }
+
+    // Install source identifies the installer, not who built the APK.
+    private static boolean installedByManager(Context context) {
+        String manager = "app.morphe.manager";
+        PackageManager packages = context.getPackageManager();
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                InstallSourceInfo source = packages.getInstallSourceInfo(context.getPackageName());
+                return source != null && (manager.equals(source.getInitiatingPackageName())
+                        || manager.equals(source.getInstallingPackageName()));
+            }
+            return manager.equals(packages.getInstallerPackageName(context.getPackageName()));
+        } catch (PackageManager.NameNotFoundException | SecurityException unavailable) {
+            return false;
+        }
     }
 
     static String title() {
@@ -97,16 +122,24 @@ final class RiskNotice {
         summarySpace.topMargin = dp(context, 4);
         summarySpace.setMarginEnd(dp(context, 8));
         words.addView(summary, summarySpace);
+        if (!installedByManager(context)) {
+            TextView reminder = new TextView(context);
+            reminder.setTag("hushfacebook_apk_reminder");
+            reminder.setText(L10n.t("If someone sent you a ready-made APK, patch Facebook yourself with Morphe Manager before signing in."));
+            reminder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            reminder.setTextColor(colors.summary);
+            reminder.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            words.addView(reminder, new LinearLayout.LayoutParams(summarySpace));
+        }
 
         // Act on the red ! switches from here, so nobody has to scroll to the end of the page first.
-        LinearLayout actions = new LinearLayout(context);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout actions = new Links(context);
         TextView showThem = PageHero.link(context, L10n.t("Show them"), SHOW_THEM);
         TextView turnThemOff = PageHero.link(context, L10n.t("Turn them all off"), TURN_OFF);
         for (TextView action : new TextView[] {showThem, turnThemOff}) {
             PageHero.paintLink(action, colors);
             // Lined up with the words above: the first one's text starts where the summary does.
-            action.setPaddingRelative(action == showThem ? 0 : dp(context, 12), 0, dp(context, 12), 0);
+            action.setPaddingRelative(action == showThem ? 0 : dp(context, Links.GAP_DP), 0, dp(context, 12), 0);
             actions.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -144,6 +177,44 @@ final class RiskNotice {
         int side = dp(context, ScreenColors.CARD_SIDE_DP);
         space.setMargins(side, dp(context, 4), side, dp(context, 12));
         return space;
+    }
+
+    /**
+     * The card's two links: side by side while both fit on one line, one under the other when they
+     * don't (large text, a narrow screen, a longer language). Side by side at any width squeezed the
+     * second into three lines and cut the last one off.
+     */
+    private static final class Links extends LinearLayout {
+        /** The second link's start padding beside the first. Under it, both start on the words' line. */
+        static final int GAP_DP = 12;
+
+        Links(Context context) {
+            super(context);
+            setOrientation(HORIZONTAL);
+        }
+
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int room = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE
+                    : MeasureSpec.getSize(widthSpec);
+            int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            // The gap is counted the same whichever way they sit now, so a second pass can't flip them back.
+            int wanted = dp(getContext(), GAP_DP);
+            for (int i = 0; i < getChildCount(); i++) {
+                View link = getChildAt(i);
+                link.measure(free, free);
+                wanted += link.getMeasuredWidth() - (i == 0 ? 0 : link.getPaddingStart());
+            }
+            int way = wanted > room ? VERTICAL : HORIZONTAL;
+            if (way != getOrientation()) {
+                setOrientation(way);
+                for (int i = 1; i < getChildCount(); i++) {
+                    View link = getChildAt(i);
+                    link.setPaddingRelative(way == VERTICAL ? 0 : dp(getContext(), GAP_DP), link.getPaddingTop(),
+                            link.getPaddingEnd(), link.getPaddingBottom());
+                }
+            }
+            super.onMeasure(widthSpec, heightSpec);
+        }
     }
 
     private static int dp(Context context, int value) {

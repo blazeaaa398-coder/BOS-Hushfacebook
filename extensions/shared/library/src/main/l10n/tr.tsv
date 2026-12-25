@@ -57,6 +57,8 @@ Download button on reels	Reels'teki İndir düğmesi
 Download failed. Try again in a moment.	İndirme başarısız oldu. Biraz sonra yeniden deneyin.
 Download feed and Watch videos	Akış ve Watch videolarını indir
 Save any photo	Her fotoğrafı kaydet
+Open photos at full size	Fotoğrafları tam boyutta aç
+Opens photos at the biggest size Facebook has instead of about your screen's size, so you can zoom in further. Uses more data.	Fotoğrafları ekranın boyutuna yakın bir boyutta değil, Facebook'taki en büyük boyutunda açar; böylece daha çok yakınlaştırabilirsin. Daha fazla veri kullanır.
 Shows Save photo on every photo you open, even where saving is turned off, and saves the biggest size. Off or paused, Facebook decides again.	Açtığınız her fotoğrafta, kaydetme kapatılmış olsa bile Fotoğrafı kaydet seçeneğini gösterir ve en büyük boyutu kaydeder. Kapalıyken veya duraklatılmışken karar yine Facebook'a aittir.
 Download to phone	Telefona indir
 Downloading	İndiriliyor
@@ -216,6 +218,10 @@ Saved to the gallery in lower quality	Galeriye düşük kalitede kaydedildi
 Saved at %2$s, under 512 MB, to %1$s	Kaydedildi (%2$s, 512 MB altı): %1$s
 # context: a video save's end message when the best file was over 512 MB and a smaller one was saved instead; %1$s is the smaller file's quality, such as 480p
 Saved to the gallery at %1$s, under 512 MB	Galeriye %1$s kaydedildi, 512 MB altı
+# context: a video save's end message when the saved picture is below the quality picked or the one Facebook offered; %1$s is the folder, %2$s the saved quality, such as 360p, %3$s the quality it fell short of, such as 1080p
+Saved at %2$s, not %3$s, to %1$s	Kaydedildi (%2$s, %3$s değil): %1$s
+# context: a video save's end message when the saved picture is below the quality picked or the one Facebook offered; %1$s is the saved quality, such as 360p, %2$s the quality it fell short of, such as 1080p
+Saved to the gallery at %1$s, not %2$s	Galeriye %1$s kaydedildi, %2$s değil
 Saved. Restart Facebook to see the change.	Kaydedildi. Facebook'u yeniden başlat.
 Saves your switches and download choices to a file, to back up or copy to another phone. Pause, Debug logging and the update check aren't included.	Anahtarlarınızı ve indirme seçimlerinizi bir dosyaya kaydeder; yedeklemek veya başka bir telefona taşımak için. Duraklat, Hata ayıklama günlüğü ve güncelleme denetimi dahil değildir.
 # The release check: its switch and Check now row under Updates, the status card's line about a newer release, and what a failed try says.
@@ -351,7 +357,7 @@ Stops Facebook sending usage statistics in the background and running its on-pho
 # context: switch title under Privacy; camera roll means the photos and videos saved on the phone, and sharing suggestions is Facebook's own feature name, so use Facebook's wording in your language if you know it
 Hold back camera roll processing	Film rulosu işlemeyi beklet
 # context: description of that switch; the report is a count of the photos and videos on the phone
-Stops the camera roll processing behind sharing suggestions, which goes through your photos and videos and uploads photos and details about them, and stops the report of how many you have. Restart Facebook to see the change.	Paylaşım önerileri için film rulosu işlemeyi durdurur. Bu işlem fotoğraflarınızı ve videolarınızı tarar, fotoğrafları ve onlarla ilgili ayrıntıları yükler. Kaç tane olduğunu bildiren rapor da durur. Değişikliği görmek için Facebook'u yeniden başlatın.
+Prevents the scans and uploads for Facebook's “Get creative ideas made for you by allowing camera roll cloud processing” setting. Also stops Facebook from reporting how many photos and videos you have. Restart Facebook to apply.	Facebook'taki “Film rulosunun bulutta işlenmesine izin vererek sana özel yaratıcı fikirler al” ayarı için yapılan taramaları ve yüklemeleri engeller. Facebook'un fotoğraf ve video sayısını bildirmesini de önler. Uygulamak için Facebook'u yeniden başlat.
 # context: switch title under Privacy; the motion sensors are the phone's accelerometer and the like
 Hold back motion sensors	Hareket sensörlerini beklet
 # context: description of that switch; shake to report is Facebook's own feature (shake the phone to report a problem), so use Facebook's wording in your language if you know it; a flashlight shake is a phone gesture that turns the flashlight on
@@ -403,7 +409,7 @@ With %1$s on, Facebook will open on %2$s.	%1$s açıkken Facebook %2$s sekmesind
 # context: switch title under Opening Facebook; Following is Facebook's feed of the friends, Pages and groups you follow, and Home is the tab
 Following feed on Home	Ana Sayfa'da Takip Edilenler akışı
 # context: summary of that switch; the ranked feed is the one Facebook orders for you, and the Feeds tab has its own filters
-Home shows the newest posts from friends, groups and Pages you follow, like All in the Feeds tab, or the filter you pick below. The Feeds tab's filters don't change.	Ana Sayfa, takip ettiğiniz arkadaşların, grupların ve Sayfaların en yeni gönderilerini gösterir; Akışlar sekmesindeki Tümü ya da aşağıda seçtiğiniz filtre gibi. Akışlar sekmesinin filtreleri değişmez.
+Home shows the newest posts from friends, groups and Pages you follow, like All in the Feeds tab, or the filter you pick below. The Feeds tab's filters don't change. Facebook may leave the Reels row out of this feed.	Ana Sayfa, takip ettiğiniz arkadaşların, grupların ve Sayfaların en yeni gönderilerini gösterir; Akışlar sekmesindeki Tümü ya da aşağıda seçtiğiniz filtre gibi. Akışlar sekmesinin filtreleri değişmez. Facebook bu akışta Reels satırını göstermeyebilir.
 Jump to a section	Bir bölüme git
 Go straight to one group of settings. Back returns to where you were.	Doğrudan bir ayar grubuna git. Geri, bulunduğun yere döndürür.
 # context: switch title under Downloads; on, every video save keeps to formats other apps accept
@@ -434,8 +440,8 @@ Hide chat list promotions	Sohbet listesindeki tanıtımları gizle
 Hides the banners at the top of Chats, like the one asking you to turn on notifications.	Sohbetler'in üstündeki, bildirimleri açmanızı isteyen gibi bannerları gizler.
 # context: switch title under Chats; Meta AI is Meta's assistant and keeps its name; the button sits beside the search box at the top of Chats and on Chats' search screen
 Hide the Meta AI button in Chats	Sohbetler'deki Meta AI düğmesini gizle
-# context: summary of that switch; your chats with Meta AI are conversations with the assistant, which stay in the list
-Removes the Meta AI button beside the search box in Chats, at the top of the list and on the search screen. The search box stays, and so do your chats with Meta AI.	Sohbetler'de arama kutusunun yanındaki Meta AI düğmesini, listenin üstünde ve arama ekranında kaldırır. Arama kutusu ve Meta AI ile sohbetleriniz kalır.
+# context: summary of that switch; your chats with Meta AI are conversations with the assistant, which stay in the list; Muse is Meta's agent, a brand name kept as is, with a round button and a chat of its own
+Removes the Meta AI button beside the search box in Chats, at the top of the list and on the search screen. The Muse button and chat go too. The search box stays, and so do your chats with Meta AI.	Sohbetler'de arama kutusunun yanındaki Meta AI düğmesini, listenin üstünde ve arama ekranında kaldırır. Muse düğmesi ve sohbeti de gider. Arama kutusu ve Meta AI ile sohbetleriniz kalır.
 # context: switch title under Chats; on, Facebook's Messenger icon opens the Messenger app
 Open the Messenger app	Messenger uygulamasını aç
 # context: summary of that switch; Messenger is the app's name, Chats is Facebook's own chat screen as named above
@@ -527,6 +533,15 @@ Open every reply thread	Tüm yanıt dizilerini aç
 Comments show their replies right away, so there's no View replies to tap.	Yorumlar yanıtlarını hemen gösterir, Yanıtları gör'e dokunman gerekmez.
 # context: switch title under Comments; it makes an open reply thread load the rest of its replies by itself as the list is scrolled
 Load whole reply threads	Yanıt dizilerini tamamen yükle
+Open missing replies on the web	Eksik yanıtları web'de aç
+When you tap View replies and Facebook sends none back, the comment opens on Facebook's website, right in the app. You're signed out there, so it works for public posts.	Yanıtları gör'e dokunduğunda Facebook hiç yanıt göndermezse yorum, uygulamanın içinde Facebook'un web sitesinde açılır. Orada oturumun kapalıdır, bu yüzden herkese açık gönderilerde çalışır.
+Facebook sent no replies. Opened on the web.	Facebook yanıt göndermedi. Web'de açıldı.
+# context: a toast after a tap on View replies led to a post that a visitor who is not signed in may not see
+Only public posts show replies on the web.	Web'de yalnızca herkese açık gönderi yanıtları var.
+# context: a toast after View replies came up empty; Android System WebView is the name of an app in the Play Store
+No replies. Update Android System WebView.	Yanıt yok. Android System WebView'u güncelle.
+# context: the title over Facebook's website when it opens inside the app for missing replies; the reader is not signed in on it
+Facebook's website, signed out	Facebook'un web sitesi, oturum kapalı
 # context: summary of that switch; View more replies is the row Facebook shows under an open thread that has more replies to load
 An open reply thread keeps loading as you scroll, so there's no View more replies to tap.	Açık bir yanıt dizisi sen kaydırdıkça yüklenmeye devam eder, daha fazla yanıt için dokunman gerekmez.
 # context: switch title under Comments; it makes the comments Facebook folds behind its View hidden comments row load by themselves, as a tap on that row would
@@ -774,7 +789,7 @@ Hides Meta AI cards between posts and cards promoting the Vibes app. People's po
 Hide AI character posts	Yapay zekâ karakteri gönderilerini gizle
 Hides posts featuring Meta's AI characters, the chatbots people make with Meta AI Studio. Off by default, since it hasn't been tried on a real feed yet.	Meta'nın yapay zeka karakterlerini, yani insanların Meta AI Studio ile yaptığı sohbet botlarını içeren gönderileri gizler. Varsayılan olarak kapalı, çünkü gerçek bir akışta henüz denenmedi.
 # context: summary of that switch; the AI label is the one Facebook shows next to the poster's name on such posts
-Also hides posts their creator labeled as made with AI, not just the ones Facebook detects itself. Off by default, since it hasn't been tried on a real feed yet.	Yalnızca Facebook'un kendi tespit ettiklerini değil, yaratıcısının yapay zekayla üretildi olarak işaretlediği gönderileri de gizler. Varsayılan olarak kapalı, çünkü gerçek bir akışta henüz denenmedi.
+Also hides posts marked as AI by Facebook or their creator. It also hides posts from Pages Facebook labels as AI-generated, including shares. Off by default.	Facebook'un veya yazarın yapay zekâyla oluşturulduğunu belirttiği gönderileri gizler. Facebook'un yapay zekâ ürünü olarak etiketlediği Sayfaların gönderilerini de başkaları paylaşsa bile gizler. Varsayılan olarak kapalıdır.
 Return to regular Facebook	Normal Facebook'a dön
 Restore the normal tabs at the next restart. Your other settings stay saved.	Bir sonraki yeniden başlatmada normal sekmeleri geri getirir. Diğer ayarlarınız kayıtlı kalır.
 Marketplace and Events only are off. Restart Facebook.	Marketplace/Etkinlikler modu kapalı. Yeniden başlat.
@@ -1273,6 +1288,8 @@ Tap Resume, then restart Facebook.	Devam et'e dokunun, ardından Facebook'u yeni
 Turn off haptics	Dokunsal titreşimi kapat
 Stops the small vibrations Facebook makes when you tap or swipe. Your keyboard and phone vibrations aren't affected.	Facebook'un dokunma veya kaydırma sırasında yaptığı küçük titreşimleri durdurur. Klavyenizin ve telefonunuzun titreşimleri etkilenmez.
 Turn off screen transitions	Ekran geçişlerini kapat
+Black background for photos	Fotoğraflar için siyah arka plan
+Show plain black around full-screen photos instead of a blurred copy of the photo.	Tam ekran fotoğrafların çevresinde fotoğrafın bulanık bir kopyası yerine düz siyah arka plan gösterir.
 Tabs, the Menu, photos and screens that open over Facebook appear at once instead of sliding or zooming in. Swiping between tabs still works.	Sekmeler, Menü, fotoğraflar ve Facebook'un üzerinde açılan ekranlar kayarak ya da yakınlaşarak gelmek yerine hemen görünür. Sekmeler arasında kaydırma yine çalışır.
 # context: switch title under Playback; Android's own name for the floating video window
 Picture-in-picture	Pencere içinde pencere
@@ -1384,6 +1401,8 @@ With Save any photo on, a post with photos gets Save photo in its three-dot menu
 Search photo	Fotoğrafla ara
 Search photo with	Fotoğrafla şununla ara
 Search photo in post menus	Gönderi menülerinde fotoğrafla ara
+Copy text with Google Lens	Google Lens ile metni kopyala
+From the three-dot menu, pick an app to read text in one photo or the current video frame. Turn off Allow screenshots first.	Üç nokta menüsünden bir fotoğraftaki veya geçerli video karesindeki metni okuyacak uygulamayı seç. Önce ekran görüntülerine izin veren ayarı kapat.
 With Save any photo on, a post with one photo gets Search photo in its three-dot menu. It hands the photo to the app you pick, such as Google Lens, to look up what's in it or copy its text.	Her fotoğrafı kaydet açıkken tek fotoğraflı bir gönderinin üç nokta menüsüne Fotoğrafla ara eklenir. Fotoğraf, içinde ne olduğunu bulmak ya da metnini kopyalamak için seçtiğin uygulamaya, örneğin Google Lens'e gider.
 No app on this phone can search with a photo	Fotoğrafla arayacak uygulama yok
 Couldn't get this photo. Try again in a moment.	Bu fotoğraf alınamadı. Birazdan tekrar dene.
@@ -1449,6 +1468,8 @@ Hide the Menu tab badge	Menü sekmesindeki rozeti gizle
 Hide the Groups tab badge	Gruplar sekmesindeki rozeti gizle
 # context: switch that takes the new-item dot and count off every tab without a switch of its own
 Hide other tabs' badges	Diğer sekmelerdeki rozetleri gizle
+Hide tab sparkles	Sekme parıltılarını gizle
+Hides the blue sparkles around Marketplace and other tabs. Dots and counts stay as you set them.	Marketplace ve diğer sekmelerin etrafındaki mavi parıltıları gizler. Nokta ve sayaç ayarlarınız değişmez.
 # context: switch that keeps Facebook from putting its count on the launcher icon
 Hide the app icon count	Uygulama simgesindeki sayıyı gizle
 # context: summary of the switch for the badges on every tab without a switch of its own
@@ -2095,6 +2116,10 @@ Comments will open at half height.	Yorumlar yarım yükseklikte açılacak.
 Comments will open where Facebook stops them.	Yorumlar, Facebook'un durdurduğu yerde açılacak.
 # context: switch title under Appearance; on, Android's status bar (clock, battery) is hidden on Facebook's main screen
 Hide the status bar	Durum çubuğunu gizle
+# context: switch title under Appearance, right under Hide the status bar; on, the Reels tab stops below the phone's camera cutout (notch or punch hole) while the status bar is hidden
+Keep reels below the camera	Reels'i kameranın altında tut
+# context: description of the switch Keep reels below the camera; Hide the status bar is the switch above it, the camera is the notch or punch hole at the top of the screen
+With Hide the status bar on, the Reels tab stops below the phone's camera instead of running up under it.	Durum çubuğunu gizle açıkken Reels sekmesi, kameranın arkasına uzanmak yerine telefonun kamerasının altında durur.
 # context: summary of that switch; a swipe down from the top edge shows the bar briefly
 Takes the phone's status bar, with the time and battery, off Facebook's main screen, so the app gets the whole screen. Swipe down from the top edge to see it for a moment.	Telefonun saat ve pil gösteren durum çubuğunu Facebook'un ana ekranından kaldırır, böylece uygulama tüm ekranı kullanır. Kısa bir süre görmek için üst kenardan aşağı kaydırın.
 Center the feed on big screens	Büyük ekranlarda akışı ortala
@@ -2109,6 +2134,8 @@ Replay feed videos in place	Akıştaki videoları yerinde tekrar oynat
 Watch again at the end of a feed video plays it again right there, instead of opening it in Reels.	Akıştaki bir videonun sonundaki “Tekrar izle”, videoyu Reels'te açmak yerine olduğu yerde yeniden oynatır.
 # context: switch title under Reels and Watch; on, a video tapped in Facebook's Saved list plays in the regular video player instead of the Reels viewer
 Open saved videos in the video player	Kaydedilen videoları video oynatıcıda aç
+Sort saved collections A to Z	Kaydedilen koleksiyonları A'dan Z'ye sırala
+When you save a post or reel, show your collections in alphabetical order. Facebook can still suggest one at the top.	Bir gönderi veya Reels videosu kaydettiğinde koleksiyonların alfabetik sırayla görünür. Facebook yine de en üstte bir koleksiyon önerebilir.
 # context: summary of that switch; Saved is Facebook's own list of things you saved, so use Facebook's name for it in your language if you know it
 A video you tap in Saved plays in the video player instead of Reels, where the next swipe is a suggested reel.	Kaydedilenler'de dokunduğun bir video, sonraki kaydırmada önerilen bir reel gösteren Reels yerine video oynatıcıda oynar.
 # context: switch title under Reels and Watch; on, a reel opened from Facebook's Saved list goes on to the next saved video when it ends or is swiped past, instead of Facebook's suggested reels
@@ -2350,6 +2377,22 @@ Most liked	En çok tepki alan
 Of the reels Facebook has loaded, the ones with the most reactions play first.	Facebook'un yüklediği reels videoları arasından en çok tepki alanlar önce oynatılır.
 Of the reels Facebook has loaded, the newest posted play first.	Facebook'un yüklediği reels videoları arasından en son paylaşılanlar önce oynatılır.
 Reels order will be set to %1$s.	Reels sırası %1$s olarak ayarlanacak.
+# context: switch title; on, groups open in the order picked in the list below it
+Default group order	Varsayılan grup sırası
+# context: summary of that switch; yours = the order you picked in that group's own sort menu
+Groups open in the order below. A group where you've picked another order keeps yours.	Gruplar aşağıdaki sırayla açılır. Başka bir sıra seçtiğin grup senin seçimini korur.
+# context: title of the list below that switch
+Group order	Grup sırası
+# context: entry of that list; Facebook's own name for this order in a group's sort menu
+Recent activity	Son etkinlikler
+# context: entry of that list; Facebook's own name for this order in a group's sort menu: newest posts first
+New posts	Yeni gönderiler
+# context: summary of the list when no order is picked
+Groups open in the order Facebook picks.	Gruplar Facebook'un seçtiği sırayla açılır.
+# context: summary of the list; %1$s is one of the order names, as the group's sort menu shows it
+Groups open sorted by %1$s, where the group offers it.	Gruplar, grup bunu sunuyorsa %1$s sırasıyla açılır.
+# context: settings import preview; %1$s is one of the order names
+Group order will be set to %1$s.	Grup sırası %1$s olarak ayarlanacak.
 Cast button on feed videos	Akış videolarında yayınla düğmesi
 Adds a cast button to feed videos. It hands the video to a casting app you have, such as Web Video Caster, which sends it to your TV. Facebook has no casting of its own anymore.	Akış videolarına bir yayınla düğmesi ekler. Videoyu, Web Video Caster gibi sende olan bir yayın uygulamasına verir, o da TV'ne gönderir. Facebook'un artık kendi yayınlama özelliği yok.
 Cast this video	Bu videoyu yayınla
@@ -2362,9 +2405,12 @@ Ahead 10 seconds	10 saniye ileri
 Playback speed	Oynatma hızı
 Adds buttons to feed videos that jump back or ahead 10 seconds, like Facebook's own player has. Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.	Akış videolarına, Facebook'un kendi oynatıcısındaki gibi 10 saniye geri veya ileri atlayan düğmeler ekler. Canlı videolar ve reklamlar kendi denetimlerini korur. “Oynatmak için dokun” açıksa “Akış videosu denetimleri” de açık olmalıdır.
 Adds a button to feed videos that shows their speed. Each tap moves to the next one: 1x, 1.25x, 1.5x, 2x, then 0.5x. Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.	Akış videolarına hızlarını gösteren bir düğme ekler. Her dokunuş bir sonrakine geçer: 1x, 1.25x, 1.5x, 2x, sonra 0.5x. Canlı videolar ve reklamlar kendi denetimlerini korur. “Oynatmak için dokun” açıksa “Akış videosu denetimleri” de açık olmalıdır.
+Facebook's full screen player gets it too, at its top right. With Keep the video speed on, the speed you pick stays for the next videos.	Facebook'un tam ekran oynatıcısında da sağ üstte bulunur. “Video hızını koru” açıksa seçtiğin hız sonraki videolarda da kalır.
 Shows how far into a feed video you are at the left end of its seek bar, and how much is left at the right end. Needs Seek bar on feed videos on.	Bir akış videosunun ne kadarını izlediğinizi sarma çubuğunun sol ucunda, ne kadar kaldığını sağ ucunda gösterir. “Akış videolarında sarma çubuğu” açık olmalıdır.
 Full length on the seek bar	Sarma çubuğunda toplam süre
+Times together on the seek bar	Sarma çubuğunda süreler bir arada
 Shows a feed video's full length at the right end of its seek bar, in place of the time left. Needs Times on the seek bar on.	Bir akış videosunun toplam süresini, kalan süre yerine sarma çubuğunun sağ ucunda gösterir. “Sarma çubuğunda süreler” açık olmalıdır.
+Shows a feed video's time so far and its length together at the left end of its seek bar, like 0:03 / 2:27, in place of one at each end. Needs Times on the seek bar on.	Bir akış videosunun geçen süresini ve toplam süresini, her uçta birer tane yerine sarma çubuğunun sol ucunda 0:03 / 2:27 gibi bir arada gösterir. “Sarma çubuğunda süreler” açık olmalıdır.
 Adds a button to feed videos that opens the video in Facebook's own full player, with all its controls. Live videos get it too. With Tap to play on, it needs Inline feed video controls on too.	Akış videolarına, videoyu Facebook'un kendi tam oynatıcısında tüm denetimleriyle açan bir düğme ekler. Canlı videolarda da bulunur. “Oynatmak için dokun” açıksa “Akış videosu denetimleri” de açık olmalıdır.
 # context: switch title under Playback; on, the full player button sits in a feed video's bottom corner next to Facebook's speaker (mute) button
 Full player button by the speaker	Tam oynatıcı düğmesi hoparlörün yanında
@@ -2826,12 +2872,15 @@ Like "%1$s". A change shows from the next reel.	Örneğin "%1$s". Değişiklik b
 Reel post dates will show how long ago they were posted.	Reels'in paylaşım tarihi ne kadar önce paylaşıldığını gösterecek.
 Reel post dates will show the day they were posted.	Reels'in paylaşım tarihi paylaşıldığı günü gösterecek.
 Hide pictures on the Blocked list	Engellenenler listesinde fotoğrafları gizle
+Count blocked accounts	Engellenen hesapları say
+Count people as the Blocking page loads them. Scroll to the bottom for the full count.	Engelleme sayfası yüklendikçe kişileri sayar. Toplam sayıyı görmek için en alta kaydırın.
+Blocked accounts	Engellenen hesaplar
 People you've blocked show without their profile pictures on the Blocking page in Facebook's settings. Reopen the page if it's already open.	Engellediğiniz kişiler, Facebook ayarlarındaki Engelleme sayfasında profil fotoğrafı olmadan görünür. Sayfa zaten açıksa yeniden açın.
 Hide Up next on videos	Videolarda Sıradaki'ni gizle
 Takes the UP NEXT bar with the next video off the bottom of a video you open from the feed, and the empty space kept for it, so the seek bar stays at the bottom. A change shows from the next video you open.	Akıştan açtığın bir videonun altındaki, sonraki videoyu gösteren SIRADAKİ çubuğunu ve onun için ayrılan boş alanı kaldırır, böylece ilerleme çubuğu altta kalır. Değişiklik açtığın bir sonraki videodan itibaren geçerli olur.
-Icons look soft. Repatch with the 120-480dpi bundle.	Simgeler bulanık. 120-480dpi ile yeniden yamala.
+Icons look soft. Repatch with the arm64-v8a bundle.	Simgeler bulanık. arm64-v8a ile yeniden yamala.
 Icons look soft on this screen	Simgeler bu ekranda bulanık görünüyor
-The Facebook you patched has no images made for this screen, so some icons are enlarged. Patch Facebook again from the (arm64-v8a) (120-480dpi) bundle on APKMirror, which has images for every screen.	Yamaladığınız Facebook'ta bu ekran için yapılmış görseller yok, bu yüzden bazı simgeler büyütülüyor. Facebook'u APKMirror'daki (arm64-v8a) (120-480dpi) paketinden yeniden yamalayın, bu pakette her ekran için görseller var.
+The Facebook you patched has no images made for this screen, so some icons are enlarged. Patch Facebook again from the arm64-v8a bundle on APKMirror, which has images for every screen.	Yamaladığınız Facebook'ta bu ekran için yapılmış görseller yok, bu yüzden bazı simgeler büyütülüyor. Facebook'u APKMirror'daki arm64-v8a paketinden yeniden yamalayın, bu pakette her ekran için görseller var.
 Let each post come back once	Her gönderinin bir kez geri gelmesine izin ver
 A post you scrolled past shows up one more time, and scrolling past it again hides it. Fewer posts go missing after a quick scroll.	Üzerinden kaydırdığınız bir gönderi bir kez daha görünür, tekrar üzerinden kaydırınca gizlenir. Hızlı kaydırmadan sonra daha az gönderi kaybolur.
 There's no Facebook link in what you shared.	Paylaştığın içerikte Facebook bağlantısı yok.
@@ -2884,6 +2933,10 @@ Shows a bar along the bottom of a video story that you drag to move through it. 
 With Seek bar on stories on, the bar fades a few seconds after the story starts or you last touched it. A touch or a pause brings it back.	“Hikayelerde sarma çubuğu” açıkken çubuk, hikaye başladıktan ya da ona son dokunuşunuzdan birkaç saniye sonra solar. Bir dokunuş ya da duraklatma onu geri getirir.
 Clean mode	Temiz mod
 Clean mode button on reels	Reels'te temiz mod düğmesi
+# context: switch title; Not interested is the name of Facebook's own button
+Not interested button on reels	Reels'te İlgilenmiyorum düğmesi
+# context: summary of that switch; Not interested and Undo are Facebook's own words
+Adds a Not interested button beside reels. It does what Facebook's own Not interested does when you hold a reel down, Undo included.	Reels'in yanına bir İlgilenmiyorum düğmesi ekler. Bir reel'i basılı tuttuğunda Facebook'un kendi İlgilenmiyorum seçeneği ne yapıyorsa onu yapar, Geri al dahil.
 Faint Clean mode button	Soluk temiz mod düğmesi
 Facebook's button for leaving Clean mode shows faint, so the text in the video under it stays readable. It still works when you tap it.	Facebook'un temiz moddan çıkış düğmesi soluk görünür, böylece altındaki videodaki yazı okunur kalır. Dokununca yine çalışır.
 Adds a Clean mode button to the buttons down the side of a reel. Tap it to hide them, and Clean mode stays on as you swipe. Facebook's own Clean mode button brings them back.	Bir reel'in yanındaki düğmelere bir temiz mod düğmesi ekler. Onları gizlemek için dokun, kaydırırken temiz mod açık kalır. Facebook'un kendi temiz mod düğmesi onları geri getirir.
@@ -2950,6 +3003,10 @@ Percent of its full height the rounded tab bar keeps, from %1$s to %2$s, trimmed
 The rounded tab bar keeps %1$s percent of its height.	Yuvarlak sekme çubuğu yüksekliğinin yüzde %1$s kadarını korur.
 # context: switch title under Appearance, right under Tab bar height; gives the rounded tab bar a glass look
 Glass tab bar	Cam sekme çubuğu
+# context: switch title under Appearance with the tab bar switches; on, sliding a finger sideways along the tab bar opens each tab as the finger reaches it
+Slide along the tab bar	Sekme çubuğu boyunca kaydır
+# context: description of the switch Slide along the tab bar
+Slide a finger sideways along the tab bar to move between tabs. Each tab opens as your finger gets to it, and the one under it stays open when you let go. A tap works as before.	Sekmeler arasında geçmek için parmağınızı sekme çubuğu boyunca yana kaydırın. Her sekme parmağınız ona ulaştığında açılır ve parmağınızı kaldırdığınızda altındaki sekme açık kalır. Dokunma eskisi gibi çalışır.
 # context: description of that switch; Rounded tab bar is the switch a few rows above it, the pill is that rounded tab bar, and the highlight is the faint pill behind the selected tab's icon
 With Rounded tab bar on, the pill gets a light glass edge and a soft shadow, and the highlight behind the tab you're on slides over when you pick another tab.	Yuvarlak sekme çubuğu açıkken çubuk açık renkli bir cam kenar ve hafif bir gölge alır, açık olan sekmenin arkasındaki vurgu da seçtiğin sekmeye kayar.
 # context: title of a row under About that picks how long a dot marks settings an update added
@@ -3067,6 +3124,12 @@ Puts Playback speed on the menu's first page, with Save and Report, so it's one 
 # context: title of that row's list of checkboxes
 Hide from the 3-dot menus of posts, reels and stories	Gönderilerin, reels videolarının ve hikayelerin üç nokta menüsünden gizle
 Stories: %1$s	Hikayeler: %1$s
+# context: entry of the 3-dot menu items to hide list: a button Facebook shows when a reel is held down; %1$s is the button's name
+Long press: %1$s	Basılı tutma: %1$s
+# context: name of a button Facebook shows when a reel is held down: hides the reel
+Hide	Gizle
+# context: name of a button Facebook shows when a reel is held down: its sound setting
+Reels sound	Reels sesi
 Mute	Sessize al
 Save photo or video	Fotoğrafı veya videoyu kaydet
 Create a story	Hikaye oluştur
@@ -3183,7 +3246,7 @@ Copy photo	Fotoğrafı kopyala
 Long press to copy feed photos	Akıştaki fotoğrafları uzun basarak kopyala
 # context: description of that switch; Save any photo is the title of the Downloads switch it needs, Copy photo is the menu item the long press opens
 With Save any photo on, a long press on a photo in the feed offers Copy photo, which puts the photo on the clipboard to paste into a chat or another app.	Her fotoğrafı kaydet açıkken, Akış'taki bir fotoğrafa uzun basmak Fotoğrafı kopyala seçeneğini sunar. Fotoğraf, bir sohbete veya başka bir uygulamaya yapıştırmak için panoya alınır.
-# context: the eight switches under Hide posts with words you choose and Hide link posts that pick where each hides; Home, the Reels tab, the Groups tab and Pages are Facebook's own names for them
+# context: names of the places ticked in the lists Where your words work and Where link posts are hidden, shown where changed settings are listed; Home, the Reels tab and Pages are Facebook's own names for them
 Your words on Home	Ana Sayfa'da sözcükleriniz
 Your words on the Reels tab	Reels sekmesinde sözcükleriniz
 Your words in groups	Gruplarda sözcükleriniz
@@ -3192,14 +3255,29 @@ Link posts on Home	Ana Sayfa'da bağlantı gönderileri
 Link reels on the Reels tab	Reels sekmesinde bağlantılı reeller
 Link posts in groups	Gruplarda bağlantı gönderileri
 Link posts on profiles and Pages	Profillerde ve Sayfalarda bağlantı gönderileri
-Posts on Home, the feed Facebook opens on.	Ana Sayfa'daki gönderiler, Facebook'un açıldığı akış.
-Reels on the Reels tab, going by their captions.	Reels sekmesindeki reeller, açıklamalarına göre.
-Posts in a group's feed, on the Groups tab and in a member's posts in a group. Posts waiting for an admin stay.	Bir grubun akışındaki, Gruplar sekmesindeki ve bir üyenin gruptaki gönderilerindeki gönderiler. Yönetici bekleyen gönderiler kalır.
-Posts on people's profiles and on Pages.	Kişilerin profillerindeki ve Sayfalardaki gönderiler.
-# context: the search results switches under Hide posts with words you choose and Hide link posts, which start off; search results is Facebook's own name for the page a search opens
+# context: the search results place of those two lists, which starts off; search results is Facebook's own name for the page a search opens
 Your words in search results	Arama sonuçlarında sözcükleriniz
 Link posts in search results	Arama sonuçlarında bağlantı gönderileri
-Posts in search results. Off to begin with, so what you search for still shows.	Arama sonuçlarındaki gönderiler. Başta kapalıdır, böylece aradığınız şeyler görünmeye devam eder.
+# context: the same for the list Where AI posts are hidden; AI posts are the ones Facebook marked or their creator labeled as made with AI
+AI posts on Home	Ana Sayfa'da yapay zekâ gönderileri
+AI posts in groups	Gruplarda yapay zekâ gönderileri
+AI posts on profiles and Pages	Profillerde ve Sayfalarda yapay zekâ gönderileri
+AI posts in search results	Arama sonuçlarında yapay zekâ gönderileri
+# context: titles of the three rows that open a list of places to tick, for the words, link posts and AI posts filters
+Where your words work	Sözcükleriniz nerede geçerli
+Where link posts are hidden	Bağlantı gönderileri nerede gizlensin
+Where AI posts are hidden	Yapay zekâ gönderileri nerede gizlensin
+# context: places in those lists, next to News feed and Groups; the Reels tab, profiles and Pages are Facebook's own
+Reels tab	Reels sekmesi
+Profiles and Pages	Profiller ve Sayfalar
+Search results	Arama sonuçları
+# context: note under those lists and in the row's summary; "stay" means the posts are still shown
+Facebook seldom marks posts in search results, so most of those stay.	Facebook arama sonuçlarındaki gönderileri nadiren işaretler, bu yüzden çoğu kalır.
+Reels go by their captions, and posts waiting for a group admin stay.	Reeller açıklamalarına göre değerlendirilir, grup yöneticisini bekleyen gönderiler kalır.
+# context: summary of such a row with nothing ticked
+No place picked, so nothing is hidden.	Yer seçilmedi, bu yüzden hiçbir şey gizlenmez.
+# context: summary of such a row; the placeholder is the ticked places joined as a list, such as News feed and Groups
+Hides them in: %s.	Gizlendiği yerler: %s.
 # context: title of the list under Video quality that picks how much of a video loads before it starts and while it plays
 Video buffer	Video arabelleği
 # context: the three sizes in the Video buffer list, from the least loaded ahead to the most
@@ -3263,6 +3341,8 @@ Copied. Pick a chat and paste it.	Kopyalandı. Bir sohbet seçip yapıştır.
 Open your chats to pick one.	Birini seçmek için sohbetlerini aç.
 Post date after the caption	Paylaşım tarihi açıklamadan sonra
 With Show the post date on reels on, puts the date at the end of the caption instead of under the name, where the song and other labels crowd it. A change shows from the next reel.	"Reels'te paylaşım tarihini göster" açıkken tarihi, şarkının ve diğer etiketlerin sıkıştırdığı adın altı yerine açıklamanın sonuna koyar. Değişiklik bir sonraki reel'den itibaren görünür.
+Pinch to hide reel buttons	Reels düğmelerini iki parmakla gizle
+Spread two fingers to hide this reel's buttons and caption. Pinch them together to bring both back. Pinch to zoom reels and Fill the screen with reels take priority.	Bu Reels videosunun düğmelerini ve açıklamasını gizlemek için iki parmağınızı açın. Geri getirmek için parmaklarınızı birleştirin. “Reels'te yakınlaştırmak için kıstır” ve “Reels ekranı doldursun” ayarları önceliklidir.
 Fill every reel	Tüm Reels ekranı doldursun
 With Fill the screen with reels on, every reel fills the screen, even when that cuts a lot off the edges. Made for foldables and tablets, where most reels would keep their bars.	"Reels ekranı doldursun" açıkken her Reels videosu, kenarlarından çok şey kırpılsa bile ekranı doldurur. Çoğu Reels videosunun siyah şeritlerle kalacağı katlanabilir telefonlar ve tabletler için.
 Chat background	Sohbet arka planı
@@ -3502,6 +3582,8 @@ About your account	Hesabın hakkında
 Facebook doesn't allow changed versions of its app. So far we haven't seen any reports of Facebook accounts being banned for using these patches. Switches with a red ! change what the app tells Meta, so Meta can see when they're on. Leave those off if you'd rather keep that private.	Facebook, uygulamasının değiştirilmiş sürümlerine izin vermez. Şimdiye kadar bu yamaları kullandığı için yasaklanan bir Facebook hesabı bildirimi görmedik. Kırmızı ! işaretli anahtarlar uygulamanın Meta'ya söylediklerini değiştirir, bu yüzden Meta açık olduklarını görebilir. Bunu gizli tutmayı tercih ediyorsan kapalı bırak.
 # context: button that closes the notice under the settings header for good
 Got it	Anladım
+Show About your account	“Hesabın hakkında” kartını göster
+Puts the card about what Meta can see back at the top of this page.	Meta'nın neleri görebildiğini anlatan kartı bu sayfanın en üstüne geri getirir.
 # context: red last line under a switch that changes what Facebook tells Meta
 Meta can see this.	Meta bunu görebilir.
 # context: group name on the settings main page, over the feed, comments, stories and chats sections
@@ -3617,6 +3699,18 @@ Hides listings you can only have shipped, the ones with "Ships for" under the pr
 Hide eBay listings in Marketplace	Marketplace'te eBay ilanlarını gizle
 # context: summary of Hide eBay listings in Marketplace; eBay and Marketplace stay as brand names
 Hides the listings Facebook brings in from eBay from Marketplace's feed and search results. Listings people post on Facebook stay.	Facebook'un eBay'den getirdiği ilanları Marketplace akışından ve arama sonuçlarından gizler. İnsanların Facebook'ta paylaştığı ilanlar kalır.
+# context: a switch under Marketplace; made-up prices are numbers like $1 or $1,234 that sellers type when they do not want to say the price
+Hide made-up prices in Marketplace	Marketplace'te uydurma fiyatları gizle
+# context: summary of Hide made-up prices in Marketplace; the numbers are examples, keep the digits
+Hides listings priced at numbers sellers put in when they won't say the price, like $1, $123, $1,234 or $1,111, from Marketplace's feed and search results. Free listings stay.	Satıcıların fiyatı söylemek istemediğinde yazdığı $1, $123, $1.234 veya $1.111 gibi sayılarla fiyatlanan ilanları Marketplace akışından ve arama sonuçlarından gizler. Ücretsiz ilanlar kalır.
+# context: a switch under Marketplace; it hides listings whose price is Free
+Hide free listings in Marketplace	Marketplace'te ücretsiz ilanları gizle
+# context: summary of Hide free listings in Marketplace; Free stuff is Facebook's own shortcut in Marketplace, described here in words since Facebook's own wording per language isn't known; the top price is the highest price in the search filter
+Hides listings marked Free from Marketplace's feed and search results. They still show when you open Free stuff, search for something free or set the top price to zero.	Ücretsiz ilanları Marketplace akışından ve arama sonuçlarından gizler. Ücretsiz ürünler sayfasını açtığınızda, ücretsiz bir şey aradığınızda veya en yüksek fiyatı sıfır yaptığınızda yine görünürler.
+# context: a switch under Marketplace; your words are the ones in the Words to hide list
+Hide listings with your words	Sözcüklerinizi içeren ilanları gizle
+# context: summary of Hide listings with your words; Words to hide, News feed and Words that keep a post are named as the settings name them
+Hides listings whose title has a word from your Words to hide list in News feed. Words that keep a post keep a listing too.	Başlığında, Akış'taki Gizlenecek kelimeler listenizden bir sözcük olan ilanları gizler. Gönderiyi tutan kelimeler ilanı da tutar.
 # context: a switch under News feed; it takes the Discover button out of the row of buttons at the top of the Groups tab (For you, Your groups, Posts, Discover). Use the same word for Discover as the Hide suggested groups in Discover row.
 Hide the Discover button in Groups	Gruplar'daki Keşfet düğmesini gizle
 # context: summary under the Hide the Discover button in Groups switch
@@ -3653,6 +3747,8 @@ Black, or your Background color, in dark mode. Turn it off for Facebook's own da
 3-dot menu order for reels	Reels videolarının üç nokta menüsü sırası
 # context: summary of a 3-dot menu order row with nothing picked (#705)
 As Facebook has it. Tap to pick the rows that go on top, in the order you want.	Facebook'ta olduğu gibi. Üstte duracak öğeleri istediğiniz sırayla seçmek için dokunun.
+# context: added to the summary of the reel menu's 3-dot menu order row
+The buttons you get when you hold down a reel follow this order too.	Bir reel'i basılı tuttuğunda çıkan düğmeler de bu sırayı izler.
 # context: summary of a 3-dot menu order row; %1$s is the picked rows' names joined (#705)
 On top, in this order: %1$s. Each row moves within its own part of the menu, and the rest keep Facebook's order.	Üstte, bu sırayla: %1$s. Her öğe menünün kendi bölümünde yer değiştirir, gerisi Facebook'un sırasını korur.
 # context: title of the 3-dot menu order list; a tap on a row not on top puts it on top, a tap on one on top moves it up (#705)
@@ -3743,10 +3839,19 @@ Delete your posts in bulk	Gönderilerini toplu sil
 Keeps a list of the posts of yours that your own profile shows while you scroll it, so you can pick some and delete them. Nothing is deleted until you tap Delete under the list.	Kendi profilini kaydırırken gösterdiği gönderilerinin bir listesini tutar, böylece bazılarını seçip silebilirsin. Listenin altındaki Sil'e dokunana kadar hiçbir şey silinmez.
 # context: row title under the Delete your posts in bulk switch; opens a number box for the most posts deleted in one day (#635)
 Deletes a day	Günlük silme sayısı
-# context: message of the Deletes a day number box; %1$s and %2$s are the smallest and largest numbers allowed (1 and 500), %3$s the number used when it's blank (50) (#635)
-The most posts deleted in one day, from %1$s to %2$s. Leave it blank for %3$s.	Bir günde silinecek en fazla gönderi, %1$s ile %2$s arası. %3$s için boş bırak.
-# context: summary of the Deletes a day row; %1$s is the number of posts (#635)
-Up to %1$s posts a day, one every 3 seconds.	Günde en fazla %1$s gönderi, her 3 saniyede bir.
+# context: message of the Deletes a day number box; %1$s and %2$s are the smallest and largest numbers allowed (1 and 50), %3$s the number used when it's blank (50) (#635)
+Posts and comment reviews share a daily limit of %1$s to %2$s. Leave it blank for %3$s.	Gönderiler ve yorum incelemeleri için ortak günlük sınır %1$s ile %2$s arasındadır. %3$s için boş bırakın.
+# context: summary of the Deletes a day row; %1$s is the daily limit (#635)
+Up to %1$s a day, 3 seconds apart. After a failure, at most 25 a day, 5 seconds apart.	3 saniye arayla günde en fazla %1$s. Bir hata olursa 5 saniye arayla günde en fazla 25.
+# context: comment review and the story archive in Your posts to delete (#635 and #564)
+Your comments	Yorumların
+Review archived stories	Arşivlenen hikayeleri incele
+Open each archived story's menu to add it here. Confirm each deletion in Facebook.	Arşivdeki her hikayeyi buraya eklemek için menüsünü aç. Her silme işlemini Facebook'ta onayla.
+Story archive	Hikaye arşivi
+Review next	Sıradakini incele
+Hold your own comments to add them here when Facebook offers Delete. Confirm each one in Facebook.	Kendi yorumuna basılı tut. Facebook Sil seçeneğini sunarsa yorumun burada görünür. Her silme işlemini Facebook'ta onayla.
+Couldn't open the story archive.	Hikaye arşivi açılamadı.
+Daily limit reached.	Günlük sınıra ulaştın.
 # context: row title under the Delete your posts in bulk switch, and the title of the list it opens (#635)
 Your posts to delete	Silinecek gönderilerin
 # context: summary of the Your posts to delete row (#635)
@@ -3796,5 +3901,54 @@ Saving the %1$d photos Facebook sent with the post.	Gönderiyle gelen %1$d foto�
 Saving %1$d photos...	%1$d fotoğraf kaydediliyor...
 # context: toast when an album's saves end, with how many photos were actually saved (#702)
 Photos saved: %1$d.	Kaydedilen fotoğraf: %1$d.
+Photos saved: %1$d of %2$d.	Kaydedilen fotoğraf: %1$d / %2$d.
 # context: Settings help sheet: what a screen reader says for the two small phone pictures of what a setting changes. %1$s is the setting's name, %2$s the first picture's label (such as Off), %3$s the second's (such as On).
 Picture: %1$s, %2$s, then %3$s	Resim: %1$s, %2$s, sonra %3$s
+Story priorities	Hikaye öncelikleri
+Pick people or Pages from your Stories tray. Lower numbers come first the next time it loads.	Hikaye çubuğundan kişi veya Sayfa seç. Bir sonraki yüklemede küçük numaralar önce görünür.
+Open Home to load some stories, then come back here.	Hikayeleri yüklemek için Ana Sayfa'yı aç, sonra buraya dön.
+No priority	Öncelik yok
+If someone sent you a ready-made APK, patch Facebook yourself with Morphe Manager before signing in.	Biri size değiştirilmiş bir APK gönderdiyse giriş yapmadan önce Facebook'u Morphe Manager ile kendiniz yamalayın.
+Fewest views	En az görüntüleme
+Fewest comments	En az yorum
+Hide reels below this number on the Reels tab. Enter 1 to %1$s or leave it blank to turn this filter off. A missing count won't hide a reel.	Reels sekmesinde bu sayının altındaki videoları gizle. 1 ile %1$s arasında bir sayı gir veya filtreyi kapatmak için boş bırak. Sayı bilinmiyorsa video görünür kalır.
+Minimum view count of %1$s.	En az %1$s görüntüleme.
+Minimum comment count of %1$s.	En az %1$s yorum.
+Reel buttons in a row	Reels düğmelerini yan yana diz
+Reel buttons in the accent color	Reels düğmelerinde vurgu rengi
+Moves the buttons beside a reel into a row above the caption. They stay on the side if there isn't room.	Yandaki düğmeleri açıklamanın üstüne yan yana taşır. Yer yoksa düğmeler yanda kalır.
+Uses your accent color for the buttons on reels and their counts. Works in a row or on the side.	Hem yan yana hem de yanda duran Reels düğmeleri ve sayaçları için vurgu rengini kullanır.
+Review sent requests	Gönderilen istekleri incele
+On Sent Requests, pick the friend requests to cancel. Facebook gets one cancellation every 3 seconds, up to 50 a day.	Gönderilen İstekler'den iptal etmek istediğin arkadaşlık isteklerini seç. Facebook'a her 3 saniyede bir, günde en fazla 50 iptal gönderilir.
+Cancel selected	Seçilenleri iptal et
+Daily cancellation limit reached.	Günlük iptal sınırına ulaşıldı.
+The list changed. Review sent requests again.	Liste değişti. Gönderilen istekleri tekrar incele.
+Keep story order	Hikâye sırasını koru
+New stories go to the end until you pull to refresh Home or restart Facebook. Your story priorities still apply.	Ana sayfayı yenilemek için aşağı çekene veya Facebook'u yeniden başlatana kadar yeni hikâyeler sona eklenir. Hikâye önceliklerin geçerli kalır.
+Local profile badge	Yerel profil rozeti
+Shows a blue check beside your name the next time you open your profile. Only you see it on this phone. It doesn't verify your account.	Profilini bir sonraki açışında adının yanında mavi bir tik görünür. Bunu yalnızca sen bu telefonda görürsün. Hesabını doğrulamaz.
+# context: switch title; Stories is Facebook's name for them, and the shortcut opens Facebook's page with only stories
+Stories shortcut	Hikayeler kısayolu
+Stories isn't available in this build.	Hikayeler bu sürümde kullanılamıyor.
+Adds Stories, a page with nothing but stories, to the menu you get by holding Facebook's icon, if there's room, and a Stories row in Settings and privacy. Existing shortcuts stay.	Facebook simgesine basılı tutunca açılan menüye, yer varsa Hikayeler seçeneğini (yalnızca hikayelerin olduğu bir sayfa) ve Ayarlar ve gizlilik içine bir Hikayeler satırı ekler. Mevcut kısayollar kalır.
+Adds Stories, a page with nothing but stories, to the menu you get by holding Facebook's icon, if there's room. Existing shortcuts stay.	Facebook simgesine basılı tutunca açılan menüye, yer varsa Hikayeler seçeneğini (yalnızca hikayelerin olduğu bir sayfa) ekler. Mevcut kısayollar kalır.
+Facebook opens on a page with only stories. Back goes to Home.	Facebook yalnızca hikayelerin olduğu bir sayfada açılır. Geri tuşu Ana Sayfa'ya götürür.
+# context: switch title; the stories row is the strip of stories at the top of Home
+Keep my place in the stories row	Hikaye satırındaki yerimi koru
+The stories row on Home stays where you left it when you close a story. Tapping Home or pulling down to refresh still takes you back to the start.	Bir hikayeyi kapattığında Ana Sayfa'daki hikaye satırı bıraktığın yerde kalır. Ana Sayfa'ya dokunmak veya yenilemek için aşağı çekmek seni yine en başa götürür.
+# context: switch title; Facebook covers some photos and videos with a "Sensitive content" warning and a button, and this shows them without it
+Skip sensitive content covers	Hassas içerik uyarılarını atla
+# context: summary of that switch
+Photos and videos Facebook hides behind a content warning show right away, with nothing to tap first. Videos can start playing by themselves. Posts with an age limit or a fact check stay covered.	Facebook'un bir uyarının arkasına gizlediği fotoğraf ve videolar, hiçbir şeye dokunmadan hemen görünür. Videolar kendiliğinden oynamaya başlayabilir. Yaş sınırı veya doğruluk kontrolü olan gönderiler kapalı kalır.
+# context: title of a row under Marketplace, and of the list it opens; the list holds people and shops whose listings are hidden
+Sellers to hide	Gizlenecek satıcılar
+# context: summary of Sellers to hide while no seller is picked; them is the seller of that listing
+Open someone's listing in Marketplace, then pick them here to keep their listings out of the feed and search results.	Marketplace'te birinin ilanını aç, sonra burada o satıcıyı seç. İlanları akışta ve arama sonuçlarında görünmez.
+# context: short message when Sellers to hide is tapped before any listing was opened; keep it under two short lines
+Open a listing in Marketplace first.	Önce Marketplace'te bir ilan aç.
+# context: in the check before a settings file is imported; names the list Sellers to hide
+Your list of Marketplace sellers to hide will be empty.	Gizlenecek Marketplace satıcıları listen boş olacak.
+# context: in the check before a settings file is imported; %1$d is always 1
+Your list of Marketplace sellers to hide will hold %1$d seller.	Gizlenecek Marketplace satıcıları listende %1$d satıcı olacak.
+# context: in the check before a settings file is imported; %1$d is a number
+Your list of Marketplace sellers to hide will hold %1$d sellers.	Gizlenecek Marketplace satıcıları listende %1$d satıcı olacak.

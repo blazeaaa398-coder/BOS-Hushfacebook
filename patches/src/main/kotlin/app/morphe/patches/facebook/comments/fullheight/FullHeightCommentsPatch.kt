@@ -6,10 +6,11 @@ package app.morphe.patches.facebook.comments.fullheight
 
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.classDefByStrings
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -25,6 +26,7 @@ import app.morphe.patches.facebook.feed.namesString
 import app.morphe.patches.facebook.feed.resolveStatic
 import app.morphe.patches.facebook.feed.storyModelAccessors
 import app.morphe.patches.facebook.feed.tableStringAt
+import app.morphe.patches.facebook.media.taptoplay.hookTouches
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
@@ -38,7 +40,6 @@ import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.ControlFlow
 import app.morphe.util.RegisterLiveness
-import app.morphe.util.executeBytecode
 import app.morphe.util.namedRegisters
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -250,7 +251,7 @@ val fullHeightCommentsPatch = patch(
     dependsOn(settingsPatch, facebookExtensionPatch)
     compatibleWith(*AppCompatibilities.facebook())
 
-    executeBytecode {
+    execute {
         // Everything is found before anything changes, so a build missing one part is left as it was.
         requireStatusMethod("fullHeightComments")
         val params = classDefByOrNull(POPOVER_PARAMS) ?: refuse("$POPOVER_PARAMS isn't in this build")
@@ -279,6 +280,10 @@ val fullHeightCommentsPatch = patch(
         val adGates = sponsoredGates(methodsNaming(SPLIT_SCREEN_GATE, ::isStoryGate), sponsored)
         val hostSites = adGates.flatMap { gate -> splitHostSites(gate.method) { classDefByOrNull(it) } }
 
+        // A tap on the reel above a part-height sheet is played or paused from the screen's touch
+        // hook, which Tap to play and Keep playing in the background put in too (#731). It checks
+        // the screen before it adds anything.
+        hookTouches(PATCH, doubleTap = false)
         mutableClassDefBy(POPOVER_PARAMS).methods.single { it.descriptor() == sheet.descriptor() }
             .raiseSheet(height)
         for (launcher in launchers) {
@@ -303,18 +308,18 @@ val fullHeightCommentsPatch = patch(
 
 private fun refuse(detail: String): Nothing = throw PatchException("$PATCH: $detail")
 
-private fun BytecodePatchContext.holders(string: String) =
+private fun holders(string: String) =
     classDefByStrings(string, StringComparisonType.EQUALS).filterNot { it.type.startsWith(EXTENSION_CLASSES) }
 
 /** The classes with a method naming [REEL_FOOTER], held or asked of a string table ([methodsNaming]). */
-private fun BytecodePatchContext.footerNamers() =
+private fun footerNamers() =
     methodsNaming(REEL_FOOTER) { !isStringTable(it) }.map { it.definingClass }.distinct().mapNotNull { classDefByOrNull(it) }
 
 /**
  * The boolean methods naming [NOT_ENTERED], held or asked of a string table ([methodsNaming]). 587
  * moved the literal into a string table, so neither launcher holds it itself.
  */
-private fun BytecodePatchContext.notEnteredNamers(): List<Method> =
+private fun notEnteredNamers(): List<Method> =
     methodsNaming(NOT_ENTERED) { it.returnType == "Z" && !isStringTable(it) }
 
 /** The one constructor of [params], the comment sheet's parameters, that takes a float: the sheet's height. */
@@ -511,7 +516,7 @@ internal fun shareField(fills: Method): FieldReference {
  */
 internal fun MutableMethod.fillScreen(site: FillsScreenSite, share: FieldReference) {
     val answer = site.answer
-    addInstructionsWithLabels(
+    addInstructions(
         site.index,
         """
             iget v$answer, v${site.fragment}, $share
@@ -647,7 +652,7 @@ private val CONSTS = setOf(Opcode.CONST, Opcode.CONST_4, Opcode.CONST_16, Opcode
  * register [params], false when there are none, through four locals, which hold nothing yet.
  */
 internal fun MutableMethod.watchHeader(id: Int, params: Int, watchAndComment: FieldReference) {
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
             move-object/from16 v1, p1
@@ -664,7 +669,7 @@ internal fun MutableMethod.watchHeader(id: Int, params: Int, watchAndComment: Fi
 
 /** First thing in a split-screen launcher: while the extension says so, answer that it didn't open. */
 internal fun MutableMethod.skipSplitScreen() {
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
             invoke-static {}, $SKIP_SPLIT_SCREEN
@@ -1016,7 +1021,7 @@ internal fun MutableMethod.splitScreenOnHost(site: SplitHostSite) {
         "new-instance v$holder, ${site.host}",
         "invoke-direct { ${(listOf(holder, name) + carried.map { it.second }).joinToString { "v$it" }} }, ${site.made.constructor}",
     )
-    addInstructionsWithLabels(site.index, lines.joinToString("\n"), ExternalLabel("facebook", getInstruction(site.index)))
+    addInstructions(site.index, lines.joinToString("\n"), ExternalLabel("facebook", getInstruction(site.index)))
 }
 
 /**
@@ -1091,7 +1096,7 @@ private fun readsSource(code: List<Instruction>, at: Int): Boolean {
  * surface, and end the setup when it answers that it let the taps above the sheet through.
  */
 internal fun MutableMethod.tapThrough(site: TapThroughSite) {
-    addInstructionsWithLabels(
+    addInstructions(
         site.index,
         """
             invoke-static { v${site.dialog}, v${site.source} }, $TAP_THROUGH

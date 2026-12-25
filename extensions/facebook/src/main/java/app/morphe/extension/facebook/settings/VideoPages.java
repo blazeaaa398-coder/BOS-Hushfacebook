@@ -45,6 +45,7 @@ import app.morphe.extension.facebook.feed.CaptionBackdrop;
 import app.morphe.extension.facebook.feed.ProfilePictures;
 import app.morphe.extension.facebook.reels.ReelDeclutter;
 import app.morphe.extension.facebook.settings.SettingsRows.Row;
+import app.morphe.extension.facebook.download.FullSizePhotos;
 import app.morphe.extension.shared.L10n;
 import app.morphe.extension.shared.settings.BooleanSetting;
 
@@ -189,6 +190,8 @@ final class VideoPages {
                     L10n.t("The Reels tab leaves out reels with fewer likes than the number below, starting with the "
                             + "next batch Facebook loads. Reels that come without a like count stay. Off by default.")));
             reels.addPreference(HushfacebookPreferenceFragment.likeFloorRow(context));
+            reels.addPreference(HushfacebookPreferenceFragment.reelMinimumRow(context, Settings.REEL_VIEW_FLOOR));
+            reels.addPreference(HushfacebookPreferenceFragment.reelMinimumRow(context, Settings.REEL_COMMENT_FLOOR));
             // Read as each batch of reels arrives, so a change shows from the next batch (#267).
             reels.addPreference(toggle(context, Settings.HIDE_REEL_PHOTO_POSTS,
                     L10n.t("The Reels tab leaves out the still photo posts Facebook mixes in between the videos, "
@@ -264,6 +267,10 @@ final class VideoPages {
             reels.addPreference(toggle(context, Settings.HIDE_REEL_COUNTS,
                     L10n.t("Takes the numbers away from under a reel's Like, Comment and Share icons. "
                             + "The icons stay where they are. A change shows from the next reel.")));
+            reels.addPreference(toggle(context, Settings.REEL_BUTTON_ROW,
+                    L10n.t("Moves the buttons beside a reel into a row above the caption. They stay on the side if there isn't room.")));
+            reels.addPreference(toggle(context, Settings.REEL_BUTTON_ACCENT,
+                    L10n.t("Uses your accent color for the buttons on reels and their counts. Works in a row or on the side.")));
             reels.addPreference(toggle(context, Settings.HIDE_REEL_SAVE_BUTTON,
                     L10n.t("Takes the Save button off the side of reels. The buttons above it move down. "
                             + "A change shows from the next reel.")));
@@ -371,6 +378,8 @@ final class VideoPages {
             reels.addPreference(toggle(context, Settings.SAVED_VIDEOS_IN_PLAYER,
                     L10n.t("A video you tap in Saved plays in the video player instead of Reels, where the next "
                             + "swipe is a suggested reel.")));
+            reels.addPreference(toggle(context, Settings.SAVED_COLLECTIONS_AZ,
+                    L10n.t("When you save a post or reel, show your collections in alphabetical order. Facebook can still suggest one at the top.")));
             // Asked as a reel opened from Saved ends or is swiped (#404).
             reels.addPreference(toggle(context, Settings.SAVED_VIDEOS_IN_ORDER,
                     L10n.t("A video you open from Saved goes on to the next one in Saved when it ends or when you "
@@ -401,6 +410,9 @@ final class VideoPages {
             reels.addPreference(toggle(context, Settings.FILL_EVERY_REEL,
                     L10n.t("With Fill the screen with reels on, every reel fills the screen, even when that cuts a lot "
                             + "off the edges. Made for foldables and tablets, where most reels would keep their bars.")));
+            reels.addPreference(toggle(context, Settings.PINCH_HIDE_REEL_DETAILS,
+                    L10n.t("Spread two fingers to hide this reel's buttons and caption. Pinch them together to bring "
+                            + "both back. Pinch to zoom reels and Fill the screen with reels take priority.")));
             // Asked as each tile of the feed's Reels row is drawn, so a change shows on the next tiles.
             reels.addPreference(toggle(context, Settings.PLAY_FEED_REELS_WHOLE,
                     L10n.t("The reels in your feed's Reels row play from the start and keep going, instead of "
@@ -597,6 +609,9 @@ final class VideoPages {
                     .needs(Settings.DOWNLOAD_REELS));
             reels.addPreference(toggle(context, Settings.REEL_CAST_BUTTON,
                     L10n.t("Adds a cast button to reels, under Download. It hands the reel to a casting app you have, such as Web Video Caster, which sends it to your TV.")));
+            reels.addPreference(toggle(context, Settings.REEL_NOT_INTERESTED_BUTTON,
+                    L10n.t("Adds a Not interested button beside reels. It does what Facebook's own Not interested does "
+                            + "when you hold a reel down, Undo included.")));
             reels.addPreference(toggle(context, Settings.COPY_REEL_CAPTION,
                     L10n.t("A reel's More menu gets Copy caption, which copies the whole caption, even the part behind See more.")));
         }
@@ -661,7 +676,9 @@ final class VideoPages {
                 if (build.contains(PatchFamily.REEL_HOLD)) {
                     playback.addPreference(toggle(context, Settings.FEED_VIDEO_SPEED_BUTTON,
                             L10n.t("Adds a button to feed videos that shows their speed. Each tap moves to the next one: 1x, 1.25x, 1.5x, 2x, then 0.5x. "
-                                    + "Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.")));
+                                    + "Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.")
+                                    + " " + L10n.t("Facebook's full screen player gets it too, at its top right. "
+                                    + "With Keep the video speed on, the speed you pick stays for the next videos.")));
                 }
                 playback.addPreference(toggle(context, Settings.FEED_VIDEO_SEEK_BAR,
                         L10n.t("Shows a bar along the bottom of a feed video. Drag it and let go to jump to that point. Live videos and ads keep their own controls. "
@@ -695,6 +712,9 @@ final class VideoPages {
                 playback.addPreference(toggle(context, Settings.FEED_VIDEO_SEEK_BAR_LENGTH,
                         L10n.t("Shows a feed video's full length at the right end of its seek bar, in place of the time left. "
                                 + "Needs Times on the seek bar on.")));
+                playback.addPreference(toggle(context, Settings.FEED_VIDEO_SEEK_BAR_TIMES_TOGETHER,
+                        L10n.t("Shows a feed video's time so far and its length together at the left end of its seek bar, "
+                                + "like 0:03 / 2:27, in place of one at each end. Needs Times on the seek bar on.")));
                 // The tap hands over the file the video patch's player record found.
                 if (build.contains(PatchFamily.VIDEO_DOWNLOAD)) {
                     playback.addPreference(toggle(context, Settings.FEED_VIDEO_CAST_BUTTON,
@@ -862,10 +882,16 @@ final class VideoPages {
                         L10n.t("Shows Save photo on every photo you open, even where saving is turned off, and saves the biggest "
                                 + "size. Off or paused, Facebook decides again.")
                                 + " " + L10n.t("A GIF comment gets Save GIF when you long-press it.")));
+                if (FullSizePhotos.inBuild()) {
+                    downloads.addPreference(toggle(context, Settings.FULL_SIZE_PHOTOS,
+                            L10n.t("Opens photos at the biggest size Facebook has instead of about your screen's size, so you can zoom in further. Uses more data.")));
+                }
                 downloads.addPreference(toggle(context, Settings.POST_MENU_PHOTO_SAVE,
                         L10n.t("With Save any photo on, a post with photos gets Save photo in its three-dot menu too. A post with several saves each one, one after another.")));
                 downloads.addPreference(toggle(context, Settings.POST_MENU_PHOTO_SEARCH,
                         L10n.t("With Save any photo on, a post with one photo gets Search photo in its three-dot menu. It hands the photo to the app you pick, such as Google Lens, to look up what's in it or copy its text.")));
+                downloads.addPreference(toggle(context, Settings.COPY_TEXT_LENS,
+                        L10n.t("From the three-dot menu, pick an app to read text in one photo or the current video frame. Turn off Allow screenshots first.")));
                 downloads.addPreference(toggle(context, Settings.MARKETPLACE_PHOTO_SAVE,
                         L10n.t("With Save any photo on, a long press on a photo you open from a Marketplace listing saves it.")));
                 downloads.addPreference(toggle(context, Settings.COPY_FEED_PHOTOS,

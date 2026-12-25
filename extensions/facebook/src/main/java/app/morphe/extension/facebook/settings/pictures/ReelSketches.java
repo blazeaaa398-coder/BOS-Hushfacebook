@@ -422,6 +422,20 @@ final class ReelSketches {
         p.outline(2, OVER - 30, 66, OVER + 3, 2, 0.8f, p.accent);
     }
 
+    /** The collection picker keeps its create button above the same three rows in either order. */
+    static void collections(Phone p, boolean on) {
+        reel(p, new Reel(p));
+        p.rect(0, 70, WIDTH, HEIGHT, 5, p.screen);
+        p.rect(6, 78, WIDTH - 6, 89, 3, p.accent);
+        int[] order = on ? new int[]{0, 1, 2} : new int[]{2, 0, 1};
+        for (int row = 0; row < order.length; row++) {
+            int item = order[row];
+            int y = 102 + row * 18;
+            p.rect(6, y - 6, 18, y + 6, 2, item == 0 ? p.accent : item == 1 ? p.block : p.line);
+            p.text(24, y, 18 + 11 * item, p.line);
+        }
+    }
+
     /** A profile's reels in Facebook's order, then with Latest, Most popular and Oldest over them. */
     static void profileSortButtons(Phone p, boolean on) {
         FeedSketches.profile(p, 0, 0, p.line, p.line, 0, 0);
@@ -499,6 +513,7 @@ final class ReelSketches {
         boolean seekLower;
         boolean seekEdge;
         boolean seekThin;
+        boolean timesTogether;
         boolean speakerAbovePlay;
         boolean tall;
         boolean cropped;
@@ -573,11 +588,11 @@ final class ReelSketches {
             p.circle(77, end - 6, 2.4f, video.buttons);
         }
         if (video.seek != 0) {
-            float left = video.times != 0 ? 14 : 3;
-            float right = video.length != 0 || video.times != 0 ? 70 : 81;
+            float left = video.timesTogether ? 25 : video.times != 0 ? 14 : 3;
+            float right = !video.timesTogether && (video.length != 0 || video.times != 0) ? 70 : 81;
             p.seekBar(left, right, seek, 0.4f, video.seekThin ? 0.8f : 2, video.seek);
             if (video.seekFaded) p.frost(seek + 4, seek - 4);
-            if (video.times != 0) p.text(2, seek, 9, video.times);
+            if (video.times != 0) p.text(2, seek, video.timesTogether ? 20 : 9, video.times);
             if (video.length != 0) p.text(72, seek, 10, video.length);
         }
         float under = end;
@@ -643,6 +658,16 @@ final class ReelSketches {
         video.times = p.line;
         video(p, video);
         p.text(72, FeedSketches.FEED_TOP + 61, on ? 10 : 6, p.accent);
+    }
+
+    /** A feed video's times at the bar's two ends, then together at its left end (#730). */
+    static void seekBarTimesTogether(Phone p, boolean on) {
+        Video video = new Video(p);
+        video.seek = p.line;
+        video.times = on ? p.accent : p.line;
+        video.length = on ? 0 : p.line;
+        video.timesTogether = on;
+        video(p, video);
     }
 
     /** The speaker in the video's corner, then above its play button. */

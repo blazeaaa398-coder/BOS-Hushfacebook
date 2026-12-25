@@ -5,11 +5,13 @@
 package app.morphe.patches.facebook.feed.hook
 
 import app.morphe.patcher.StringComparisonType
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.classDefByStrings
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
@@ -18,7 +20,6 @@ import app.morphe.patches.facebook.feed.holdsString
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
 import app.morphe.util.ControlFlow
-import app.morphe.util.executeBytecode
 import app.morphe.util.writersReaching
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -153,7 +154,7 @@ private fun Method.code(): List<Instruction> = implementation?.instructions?.toL
  * no-argument boolean call on an app class's holder read off an operation (another class), whose
  * answer goes to a branch ([heldInsertSitesIn]). 586's Android 9 build makes that check in a static
  * boolean method of the binder that the first calls, so those are read too. Some of the places are
- * other checks of the holder (590 asks A0F of each operation it applies); [heldInsertSites] keeps the
+ * other checks of the holder (591 asks A0F of each operation it applies); [heldInsertSites] keeps the
  * ones calling the layout check.
  */
 internal fun heldInsertCandidates(owner: ClassDef): List<HeldInsertSite> {
@@ -173,8 +174,8 @@ internal fun heldInsertCandidates(owner: ClassDef): List<HeldInsertSite> {
  * The sites among [candidates] that call the holder's layout check, with what the helper reads, or
  * null unless exactly one of the checks called there reads a tree, two size specs and the tree's two
  * layouts ([laidOutParts], with [classOf] finding the holder and [tree] Litho's ComponentTree). Up to
- * 589 applyReadyBatches asks it once, in the loop over a batch's inserts; 590 (arm64 `LX/01ez;->A0c`,
- * holder `LX/02dZ;->A0D`) also asks it in a second loop behind a config flag, which holds a batch only
+ * 589 applyReadyBatches asks it once, in the loop over a batch's inserts; 591 (arm64 `LX/01h5;->A0e`,
+ * holder `LX/02c3;->A0D`) also asks it in a second loop behind a config flag, which holds a batch only
  * for rows in range, and once more of a batch's only insert, with an if-ne against a 1.
  */
 internal fun heldInsertSites(
@@ -263,7 +264,8 @@ private fun fieldInto(code: List<Instruction>, at: Int, register: Int): FieldRef
  * test in [tree], or null when they aren't the shapes this knows: the check reads one tree and two
  * int specs off the holder and calls one static tree method (tree, layout, int, int) twice, each
  * time on a layout it read off the tree; that method calls one (int, int) boolean on the layout and
- * reads the accessibility manager.
+ * reads the accessibility manager. 591 (arm64 holder `LX/02c3;->A0D`) hands the two specs to a method
+ * of the tree's (`ComponentTree;->A0p(II)Z`) that makes the two calls on its own layouts instead.
  */
 internal fun laidOutParts(holder: ClassDef, check: MethodReference, tree: ClassDef): LaidOutParts? {
     val method = holder.methods.singleOrNull {
@@ -273,25 +275,57 @@ internal fun laidOutParts(holder: ClassDef, check: MethodReference, tree: ClassD
     val treeField = code.filter { it.opcode == Opcode.IGET_OBJECT }.mapNotNull { it.reference() as? FieldReference }
         .singleOrNull { it.definingClass == holder.type && it.type == COMPONENT_TREE } ?: return null
 
-    val tests = code.indices.filter { code[it].opcode == Opcode.INVOKE_STATIC && isTreeLayoutTest(code[it].reference()) }
-    if (tests.size != 2) return null
-    val test = code[tests[0]].reference() as MethodReference
-    if (code[tests[1]].reference() != test) return null
-    val layoutType = test.parameterTypes[1].toString()
-    // Each call is (tree, layout, width, height): the layout comes off the tree, the specs off the holder.
-    val reads = tests.map { at ->
+    // Each test is (tree, layout, width, height): the layout comes off the tree, the specs off the holder.
+    val own = layoutTests(code)
+    val tests: LayoutTests
+    val specs: List<FieldReference>
+    if (own != null) {
+        tests = own
+        specs = own.at.zip(own.calls).map { (at, call) ->
+            listOf(call.registerE, call.registerF).map { fieldInto(code, at, it) ?: return null }
+        }.distinct().singleOrNull() ?: return null
+    } else {
+        val at = code.indices.singleOrNull { code[it].opcode == Opcode.INVOKE_VIRTUAL && isTreeSpecsTest(code[it].reference()) }
+            ?: return null
+        val asked = tree.methods.singleOrNull { it.toString() == code[at].reference().toString() } ?: return null
+        tests = layoutTests(asked.code()) ?: return null
+        // The tree tests its layouts against the two specs it's asked about, as they came in.
+        val self = asked.implementation!!.registerCount - 3
+        if (tests.calls.any { listOf(it.registerC, it.registerE, it.registerF) != listOf(self, self + 1, self + 2) }) return null
+        if (asked.code().any { it.opcode.setsRegister() && (it as OneRegisterInstruction).registerA >= self }) return null
         val call = code[at] as FiveRegisterInstruction
-        listOf(call.registerD, call.registerE, call.registerF).map { fieldInto(code, at, it) ?: return null }
+        specs = listOf(call.registerD, call.registerE).map { fieldInto(code, at, it) ?: return null }
     }
-    val layouts = reads.map { it[0] }
-    if (layouts.any { it.definingClass != COMPONENT_TREE || it.type != layoutType } || layouts[0] == layouts[1]) return null
-    val (width, height) = reads[0].drop(1)
-    if (reads[1].drop(1) != listOf(width, height) || width == height) return null
-    if (listOf(width, height).any { it.definingClass != holder.type || it.type != "I" }) return null
+    val (width, height) = specs
+    if (width == height || specs.any { it.definingClass != holder.type || it.type != "I" }) return null
 
-    val fits = layoutFits(tree, test) ?: return null
-    return LaidOutParts(holder.type, treeField, width, height, layouts, fits)
+    val fits = layoutFits(tree, tests.test) ?: return null
+    return LaidOutParts(holder.type, treeField, width, height, tests.layouts, fits)
 }
+
+/** The two [calls], [at] their places, a method makes of the tree's layout [test], one on each of the tree's [layouts]. */
+private class LayoutTests(
+    val test: MethodReference,
+    val at: List<Int>,
+    val calls: List<FiveRegisterInstruction>,
+    val layouts: List<FieldReference>,
+)
+
+/** The tree's layout tests in [code], or null unless it makes two of the one test, on two layouts read off the tree. */
+private fun layoutTests(code: List<Instruction>): LayoutTests? {
+    val at = code.indices.filter { code[it].opcode == Opcode.INVOKE_STATIC && isTreeLayoutTest(code[it].reference()) }
+    if (at.size != 2) return null
+    val test = code[at[0]].reference() as MethodReference
+    if (code[at[1]].reference() != test) return null
+    val calls = at.map { code[it] as FiveRegisterInstruction }
+    val layouts = at.indices.map { fieldInto(code, at[it], calls[it].registerD) ?: return null }
+    if (layouts.any { it.definingClass != COMPONENT_TREE || it.type != test.parameterTypes[1].toString() }) return null
+    return LayoutTests(test, at, calls, layouts).takeIf { layouts[0] != layouts[1] }
+}
+
+/** Whether [ref] is an instance ComponentTree method shaped (int, int) boolean. */
+private fun isTreeSpecsTest(ref: Any?): Boolean = ref is MethodReference && ref.definingClass == COMPONENT_TREE &&
+    ref.returnType == "Z" && ref.parameterTypes.map(CharSequence::toString) == listOf("I", "I")
 
 /** Whether [ref] is a static ComponentTree method shaped (tree, layout, int, int) boolean. */
 private fun isTreeLayoutTest(ref: Any?): Boolean = ref is MethodReference && ref.definingClass == COMPONENT_TREE &&
@@ -339,7 +373,7 @@ internal fun droppedLayoutSite(owner: ClassDef, tree: ClassDef): DroppedLayoutSi
  * [APPLY_READY_BATCHES] has to answer [heldInsertSites]; anything else stops the patch, as a hook in
  * the wrong place could hold rows that Facebook would have let in.
  */
-internal fun BytecodePatchContext.heldInsertSites(): Pair<List<HeldInsertSite>, LaidOutParts> {
+internal fun heldInsertSites(): Pair<List<HeldInsertSite>, LaidOutParts> {
     val tree = classDefByOrNull(COMPONENT_TREE) ?: throw PatchException("$HELD_ROWS: $COMPONENT_TREE isn't in the app")
     val holders = classDefByStrings(APPLY_READY_BATCHES, StringComparisonType.EQUALS)
     val found = holders.mapNotNull { heldInsertSites(heldInsertCandidates(it), { type -> classDefByOrNull(type) }, tree) }
@@ -355,7 +389,7 @@ internal fun BytecodePatchContext.heldInsertSites(): Pair<List<HeldInsertSite>, 
  * anything else stops the patch, as a call swapped in the wrong place could keep layouts Litho is
  * right to drop.
  */
-internal fun BytecodePatchContext.droppedLayoutSite(): DroppedLayoutSite {
+internal fun droppedLayoutSite(): DroppedLayoutSite {
     val tree = classDefByOrNull(COMPONENT_TREE) ?: throw PatchException("$HELD_LAYOUTS: $COMPONENT_TREE isn't in the app")
     val owners = classDefByStrings(LAYOUT_DROPPED, StringComparisonType.EQUALS)
     val sites = owners.mapNotNull { droppedLayoutSite(it, tree) }
@@ -380,7 +414,7 @@ internal fun laidOutHelper(parts: LaidOutParts) = ImmutableMethod(
     null,
     MutableMethodImplementation(5),
 ).toMutable().apply {
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
             iget-object v0, p0, ${parts.tree}
@@ -419,7 +453,7 @@ internal fun MutableMethod.askAboutHeldRows(site: HeldInsertSite, parts: LaidOut
     val answer = site.answer
     if (answer > 15 || site.op > 15) throw PatchException("$HELD_ROWS: v$answer or v${site.op} is above v15")
     val helper = "${parts.holder}->$LAID_OUT_HELPER(${parts.holder})Z"
-    addInstructionsWithLabels(
+    addInstructions(
         site.index,
         """
             if-nez v$answer, :checked
@@ -453,7 +487,7 @@ internal fun committableHelper(site: DroppedLayoutSite) = ImmutableMethod(
     null,
     MutableMethodImplementation(5),
 ).toMutable().apply {
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
             invoke-static { p0, p1, p2, p3 }, ${site.test}
@@ -496,9 +530,10 @@ internal fun MutableMethod.keepHeldLayouts(site: DroppedLayoutSite) {
 internal val heldInsertsPatch = patch {
     dependsOn(facebookExtensionPatch)
 
-    executeBytecode {
+    execute {
         val (sites, parts) = heldInsertSites()
         val dropped = droppedLayoutSite()
+        guardMediaFetcherAttach()
         mutableClassDefBy(parts.holder).methods.add(laidOutHelper(parts))
         // The last place in each method first, so the earlier places' indexes still hold.
         for ((method, inMethod) in sites.groupBy { it.method }) {

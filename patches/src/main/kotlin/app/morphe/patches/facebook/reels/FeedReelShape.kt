@@ -7,8 +7,10 @@ package app.morphe.patches.facebook.reels
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.classDefByStrings
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patches.facebook.ads.affiliate.writesRegister
 import app.morphe.patches.facebook.feed.holdsString
 import app.morphe.patches.facebook.feed.resolveStatic
@@ -110,7 +112,7 @@ internal fun feedReelVideoCopy(video: Int, answer: Int): Int? = if (video <= 15)
  * Facebook's shape and the video's own to the extension, which answers with the one to draw.
  * Refuses before anything changes.
  */
-internal fun BytecodePatchContext.uncropFeedReels() {
+internal fun uncropFeedReels() {
     val owners = classDefByStrings(FEED_REEL_SPEC, StringComparisonType.EQUALS)
     val helpers = feedReelShapers(owners)
     val helper = helpers.singleOrNull()
@@ -271,7 +273,7 @@ internal fun videoSizeBuilds(framer: Method): List<VideoSizeBuild> =
  * VideoSize, the extension gets the frame's height and the video's and answers the frame's. Refuses
  * before anything changes.
  */
-internal fun BytecodePatchContext.uncropFeedVideoFrames() {
+internal fun uncropFeedVideoFrames() {
     val framers = feedVideoFramers(classDefByStrings(FEED_VIDEO_STYLE, StringComparisonType.EQUALS))
     val framer = framers.singleOrNull()
         ?: refuseShape("expected one static (Point, sizer, GraphQLStoryAttachment, D, Z) beside \"$FEED_VIDEO_STYLE\", found ${framers.map { it.label() }}")
@@ -321,14 +323,14 @@ internal fun BytecodePatchContext.uncropFeedVideoFrames() {
  * Show feed reels uncropped for tall plain feed videos, each hook that can't be placed handed to
  * [warn] with what it leaves as Facebook has it.
  */
-internal fun BytecodePatchContext.uncropFeedVideos(warn: (String) -> Unit) {
+internal fun uncropFeedVideos(warn: (String) -> Unit) {
     try {
         uncropFeedVideoFrames()
     } catch (exception: PatchException) {
         warn("${exception.message}, so Show feed reels uncropped leaves tall feed videos in Facebook's frame.")
     }
     try {
-        uncropFeedVideoRender()
+        uncropFeedVideoRender(warn)
     } catch (exception: PatchException) {
         warn("${exception.message}, so Show feed reels uncropped leaves tall feed videos at a shape Facebook settled on.")
     }
@@ -336,6 +338,8 @@ internal fun BytecodePatchContext.uncropFeedVideos(warn: (String) -> Unit) {
 
 /** The clamp's answer first, then the media's own shape; the shape to use comes back. */
 internal const val FEED_VIDEO_WHOLE_HOOK = "$FEED_REEL_SHAPE->videoShape(DD)D"
+
+internal const val FEED_VIDEO_PREVIEW_HOOK = "$FEED_REEL_SHAPE->previewShape(FD)F"
 
 private const val GRAPHQL_MEDIA = "Lcom/facebook/graphql/model/GraphQLMedia;"
 
@@ -381,11 +385,11 @@ internal fun mediaClamps(render: Method, isClamp: (MethodReference) -> Boolean):
 }
 
 /** Whether [call] resolves to a shape clamp ([isShapeClamp]). */
-private fun BytecodePatchContext.callsShapeClamp(call: MethodReference): Boolean =
+private fun callsShapeClamp(call: MethodReference): Boolean =
     classDefByOrNull(call.definingClass)?.let { resolveStatic(it, call) }?.let(::isShapeClamp) == true
 
 /** The methods beside [FEED_VIDEO_STYLE] with a [mediaClamps] answer, each with its owner. */
-internal fun BytecodePatchContext.feedVideoRenders(): List<Pair<String, Method>> =
+internal fun feedVideoRenders(): List<Pair<String, Method>> =
     classDefByStrings(FEED_VIDEO_STYLE, StringComparisonType.EQUALS)
         .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
         .flatMap { owner ->
@@ -394,12 +398,45 @@ internal fun BytecodePatchContext.feedVideoRenders(): List<Pair<String, Method>>
         }
 
 /**
+ * The early feed cover (#581). On 589 through 591 the render can build a preview and return
+ * before reaching either player clamp. It passes an explicit ratio when supplied, even a square
+ * for a tall video. The only preview constructor starts with a Uri and ends in the ratio and
+ * two flags. Borrow three adjacent locals only if the player reads the same media object.
+ */
+private fun feedPreview(render: Method, clamp: MediaClamp): Pair<Int, String>? {
+    val code = render.implementation?.instructions?.toList() ?: return null
+    val at = (0 until clamp.answer).singleOrNull { index ->
+        if (code[index].opcode != Opcode.INVOKE_DIRECT_RANGE) return@singleOrNull false
+        val call = (code[index] as ReferenceInstruction).reference as? MethodReference ?: return@singleOrNull false
+        val parameters = call.parameterTypes.map(CharSequence::toString)
+        call.name == "<init>" && parameters.firstOrNull() == "Landroid/net/Uri;" &&
+            parameters.takeLast(3) == listOf("F", "Z", "Z")
+    } ?: return null
+    val constructor = code[at] as RegisterRangeInstruction
+    val ratio = constructor.startRegister + constructor.registerCount - 3
+    if (ratio > 0xFF || at in branchTargets(code) ||
+        render.writersReaching(at, clamp.media) != render.writersReaching(clamp.answer, clamp.media)
+    ) return null
+    val busy = render.liveAcrossInjection(at) + setOf(ratio, clamp.media)
+    val start = (0..minOf(0xFF - 2, render.localRegisterCount() - 3)).firstOrNull { first ->
+        (first..first + 2).none { it in busy }
+    } ?: return null
+    return at to """
+        invoke-static/range { v${clamp.media} .. v${clamp.media} }, ${described(clamp.shape)}
+        move-result-wide v${start + 1}
+        move/from16 v$start, v$ratio
+        invoke-static/range { v$start .. v${start + 2} }, $FEED_VIDEO_PREVIEW_HOOK
+        move-result v$ratio
+    """
+}
+
+/**
  * Show feed reels uncropped, for the rich video component: after each clamp answer its render can
  * read the media's own shape again beside, the extension gets both and answers the shape to use.
  * The two wide pairs go through four locals nothing reads from there on, side by side for the range
  * call. Refuses before anything changes.
  */
-internal fun BytecodePatchContext.uncropFeedVideoRender() {
+internal fun uncropFeedVideoRender(warn: (String) -> Unit = { throw PatchException(it) }) {
     val renders = feedVideoRenders()
     if (renders.size != 1) {
         refuseShape("expected one method beside \"$FEED_VIDEO_STYLE\" clamping a shape next to the media's own, found ${renders.map { it.second.label() }}")
@@ -407,6 +444,7 @@ internal fun BytecodePatchContext.uncropFeedVideoRender() {
     val (owner, render) = renders.single()
     val method = mutableClassDefBy(owner).findMutableMethodOf(render)
     val clamps = mediaClamps(method) { call -> callsShapeClamp(call) }
+    val preview = feedPreview(method, clamps.firstOrNull() ?: refuseShape("${render.label()} lost its video shape clamp"))
     val locals = method.localRegisterCount()
     val borrowed = clamps.map { clamp ->
         val busy = method.liveAcrossInjection(clamp.answer + 1) + setOf(clamp.register, clamp.register + 1, clamp.media)
@@ -424,6 +462,11 @@ internal fun BytecodePatchContext.uncropFeedVideoRender() {
                 move-result-wide v${clamp.register}
             """,
         )
+    }
+    if (preview == null) {
+        warn("${render.label()} has no matching feed preview. Its cover keeps Facebook's shape.")
+    } else {
+        method.addInstructions(preview.first, preview.second)
     }
 }
 
@@ -502,7 +545,7 @@ internal fun viewerPlacement(method: Method): ViewerPlacement? {
  * reads how far down a video goes, the extension gets the view, that distance and the video's height
  * and answers the distance to use. Refuses before anything changes.
  */
-internal fun BytecodePatchContext.evenFeedReelViewer() {
+internal fun evenFeedReelViewer() {
     val resizers = classDefByStrings(UPDATE_SIZE_AND_TRANSLATION, StringComparisonType.EQUALS)
         .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
         .flatMap { owner -> owner.methods.filter { holdsString(it, UPDATE_SIZE_AND_TRANSLATION) } }

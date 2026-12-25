@@ -41,7 +41,7 @@ class ReelSaveButtonFixtureTest {
     private fun Method.code() = implementation!!.instructions.toList()
 
     /** Static factory callers by build, where it isn't both list builders. */
-    private val staticListBuilders = mapOf("586.0.0.52.53" to 1, "589.0.0.103.55" to 1, "590.1.0.55.111" to 1)
+    private val staticListBuilders = mapOf("586.0.0.52.53" to 1, "589.0.0.103.55" to 1, "591.1.0.61.56" to 1)
 
     /** [staticListBuilders] for a bundle that differs from its version's phone builds. 588's Android 9 build kept two static. */
     private val staticByBundle = emptyMap<String, Int>()
@@ -89,11 +89,11 @@ class ReelSaveButtonFixtureTest {
                 assertEquals("$name: two renders and two list builders, static as on that build", staticByBundle[name] ?: staticListBuilders[version] ?: 2,
                     callers.count { AccessFlags.STATIC.isSet(it.accessFlags) })
                 assertThrows("$name: missing an alternate caller must refuse the patch", PatchException::class.java) {
-                    PatchContexts.of(owners.values.drop(1) + factoryClass + icons).hideReelSaveButton()
+                    PatchContexts.of(owners.values.drop(1) + factoryClass + icons).run { hideReelSaveButton() }
                 }
 
                 val context = PatchContexts.of((owners.values + factoryClass + icons).distinctBy { it.type })
-                context.hideReelSaveButton()
+                hideReelSaveButton()
                 for (builder in callers) {
                     val walk = buttonTypeWalk(builder) { it == icons.type }
                     assertNotNull("$name: ${builder.definingClass} has no sidebar enum walk", walk)

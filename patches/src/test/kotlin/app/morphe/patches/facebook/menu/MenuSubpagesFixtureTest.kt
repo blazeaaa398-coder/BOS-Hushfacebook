@@ -76,9 +76,9 @@ class MenuSubpagesFixtureTest {
             val holding = FixtureDex.classesHolding(bundle, ROOT_SECTION_QUERY)
                 .filterNot { it.type.startsWith(EXTENSION_CLASSES) }.distinctBy { it.type }
             val roots = holding.mapNotNull(::rootBinding)
-            if (name.contains("-590.")) {
-                // 590's page stack keeps a WeakReference to every bound Menu and its push and pop ask
-                // them all (arm64 `LX/0BF4;`, read 2026-12-13), so the patch leaves it to Facebook.
+            if (name.contains("-591.")) {
+                // 591's page stack keeps a WeakReference to every bound Menu and its push and pop ask
+                // them all, as 590's did (arm64 `LX/0BKG;`, read 2026-12-22), so the patch leaves it to Facebook.
                 assertEquals("$name: root sections binding their page stack", 0, roots.size)
                 val builds = holding.flatMap { it.methods }.filter { holdsString(it, ROOT_SECTION_QUERY) }
                 val handed = builds.flatMap { it.code() }.mapNotNull { it.method() }
@@ -96,7 +96,7 @@ class MenuSubpagesFixtureTest {
                     menuRegistry(build) { if (it == registry.type) asksNone else registries[it] }
                 })
                 val context = PatchContexts.of((holding + registries.values).distinctBy { it.type })
-                assertEquals("$name: warned", emptyList<String>(), PatchLogCapture.warnings { assertNull(context.keepMenuSubpagesLive()) })
+                assertEquals("$name: warned", emptyList<String>(), PatchLogCapture.warnings { assertNull(keepMenuSubpagesLive()) })
                 checked[name] = "registry ${found.single().type}"
                 continue
             }
@@ -122,7 +122,7 @@ class MenuSubpagesFixtureTest {
             assertEquals("$name: the context and the stack classes", 2, others.size)
             val context = PatchContexts.of((holding + others.values).distinctBy { it.type })
 
-            val found = context.menuSubpages()
+            val found = menuSubpages()
             assertNotNull("$name: the parts the patch needs", found)
             found!!
             // Positive controls: Facebook's push and pop, or the static they share, each asking for the page update with one literal.
@@ -132,7 +132,7 @@ class MenuSubpagesFixtureTest {
             val pagesBefore = found.pages.map { (page, read) -> page.code() to read }
             val buildBefore = build.code()
 
-            assertEquals("$name: what the patch changed", found, context.keepMenuSubpagesLive())
+            assertEquals("$name: what the patch changed", found, keepMenuSubpagesLive())
             val stack = context.mutableClassDefBy(binding.stack)
             assertEquals("$name: two helpers added to the stack", stackBefore.methods.count() + 2, stack.methods.size)
             assertTrue("$name: the helpers are there",

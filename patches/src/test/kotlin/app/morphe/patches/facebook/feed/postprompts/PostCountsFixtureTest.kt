@@ -33,7 +33,7 @@ class PostCountsFixtureTest {
      * Builds whose Share plugin hands the count to a static (Resources, session, Integer) -> String relay
      * that calls the builder (590's `LX/01yN;->A04`, the builder `A06` with a trailing boolean).
      */
-    private val relayBuilds = setOf("590.1.0.55.111")
+    private val relayBuilds = setOf("591.1.0.61.56")
 
     private fun Method.code() = implementation!!.instructions.toList()
 
@@ -85,7 +85,7 @@ class PostCountsFixtureTest {
                 assertFalse("$name: the builder check takes its caller", callers.any(::isCountTextBuilder))
 
                 val context = PatchContexts.of(listOf(plugin, owner) + relayClasses)
-                context.hidePostCounts()
+                hidePostCounts()
                 val patched = context.mutableClassDefBy(owner.type).methods.single { it.sameSignatureAs(call) }.code()
                 assertEquals("$name: five instructions added", original.size + 5, patched.size)
                 assertEquals("$name: the extension is asked first", HIDE_POST_COUNTS,
