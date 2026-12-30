@@ -264,6 +264,11 @@ final class SettingsRows {
             return ReelQueue.counts(status);
         }
 
+        @Override
+        protected View onCreateView(android.view.ViewGroup parent) {
+            return withStackingParts(super.onCreateView(parent));
+        }
+
         void show(ReelQueue.Status now) {
             status = now;
             setTitle(ReelQueue.title(now));
@@ -325,6 +330,11 @@ final class SettingsRows {
             return ReelQueue.state(item);
         }
 
+        @Override
+        protected View onCreateView(android.view.ViewGroup parent) {
+            return withStackingParts(super.onCreateView(parent));
+        }
+
         /** [now] is this reel as the queue has it, [place] its place in line, the one saving first. */
         void show(ReelQueue.Item now, int place) {
             item = now;
@@ -364,6 +374,45 @@ final class SettingsRows {
                 ReelQueue.cancel(number);
             });
             twoButtons(frame, toggle, cancel);
+        }
+    }
+
+    /**
+     * A card with a button that does what it says and a Hide button, side by side as the reel
+     * queue's are. The row itself answers no tap, so the card's two buttons are the only things a
+     * tap can reach.
+     */
+    static final class CardRow extends Preference {
+        private final Runnable open;
+        private final Runnable hide;
+
+        CardRow(Context context, Runnable open, Runnable hide) {
+            super(context);
+            this.open = open;
+            this.hide = hide;
+            setPersistent(false);
+            setSelectable(false);
+        }
+
+        @Override
+        protected View onCreateView(android.view.ViewGroup parent) {
+            return withStackingParts(super.onCreateView(parent));
+        }
+
+        @Override
+        protected void onBindView(View view) {
+            super.onBindView(view);
+            showAllText(view);
+            ScreenColors.row(view, this);
+            view.setScreenReaderFocusable(true);
+            android.view.ViewGroup frame = view.findViewById(android.R.id.widget_frame);
+            if (frame == null) return;
+            frame.removeAllViews();
+            Button first = queueButton(view, L10n.t("Open"), null);
+            first.setOnClickListener(ignored -> open.run());
+            Button second = queueButton(view, L10n.t("Hide"), L10n.t("Hide this card for good"));
+            second.setOnClickListener(ignored -> hide.run());
+            twoButtons(frame, first, second);
         }
     }
 
@@ -408,6 +457,132 @@ final class SettingsRows {
         frame.setVisibility(View.VISIBLE);
     }
 
+    /**
+     * [row], a row Android built for a preference whose widget frame gets two buttons, with its
+     * parts moved into a {@link StackingParts}, so the buttons go under the text when it would be
+     * squeezed beside them (#775). The row keeps its padding and card as every other row does.
+     */
+    static View withStackingParts(View row) {
+        if (!(row instanceof android.view.ViewGroup)) return row;
+        android.view.ViewGroup outer = (android.view.ViewGroup) row;
+        if (outer.getChildCount() == 0 || outer.getChildAt(0) instanceof StackingParts) return row;
+        StackingParts parts = new StackingParts(row.getContext());
+        while (outer.getChildCount() > 0) {
+            View part = outer.getChildAt(0);
+            android.view.ViewGroup.LayoutParams place = part.getLayoutParams();
+            outer.removeViewAt(0);
+            parts.addView(part, place);
+        }
+        outer.addView(parts, new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        return row;
+    }
+
+    /**
+     * A row's parts side by side, its text and then its buttons, as Android lays a preference out,
+     * or the buttons under the text when the text would have under {@link #TEXT_ROOM_EMS} letters'
+     * room beside them (#775). In Polish at the largest font, the links card's Open and Hide left
+     * its text a column so narrow that "przeglądarce" broke in the middle. It's decided each time
+     * the row is measured, from the width it gets and what the buttons and the text's letters
+     * measure, so it follows the language, the font size and the screen alike.
+     */
+    static final class StackingParts extends android.widget.LinearLayout {
+        /** The fewest letters' widths a row's text keeps beside its buttons: about two long words. */
+        static final int TEXT_ROOM_EMS = 10;
+
+        private boolean stacked;
+        private int textWidth;
+        private float textWeight;
+        private int frameGravity;
+
+        StackingParts(Context context) {
+            super(context);
+            setGravity(android.view.Gravity.CENTER_VERTICAL);
+            setBaselineAligned(false);
+        }
+
+        /** Whether the buttons are under the text, as the last measure had them. */
+        boolean stacked() {
+            return stacked;
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            arrange(stacks(widthSpec));
+            super.onMeasure(widthSpec, heightSpec);
+        }
+
+        /** Whether the text would get under {@link #TEXT_ROOM_EMS} letters' room beside the buttons in [widthSpec]. */
+        private boolean stacks(int widthSpec) {
+            if (MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED) return false;
+            View frame = frame();
+            View text = text();
+            if (frame == null || text == null || frame.getVisibility() == View.GONE) return false;
+            TextView letters = text.findViewById(android.R.id.summary);
+            if (letters == null || letters.getVisibility() == View.GONE) letters = text.findViewById(android.R.id.title);
+            if (letters == null) return false;
+            int room = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+            for (int i = 0; i < getChildCount(); i++) {
+                View part = getChildAt(i);
+                if (part == text || part.getVisibility() == View.GONE) continue;
+                part.measure(MeasureSpec.makeMeasureSpec(Math.max(0, room), MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                room -= part.getMeasuredWidth() + sideMargins(part);
+            }
+            room -= sideMargins(text) + text.getPaddingLeft() + text.getPaddingRight();
+            return room < TEXT_ROOM_EMS * letters.getTextSize();
+        }
+
+        /** The buttons under the text, at its end, or beside it as Android had them. */
+        private void arrange(boolean under) {
+            View frame = frame();
+            View text = text();
+            if (under == stacked || frame == null || text == null) return;
+            if (!(frame.getLayoutParams() instanceof LayoutParams) || !(text.getLayoutParams() instanceof LayoutParams)) return;
+            LayoutParams framePlace = (LayoutParams) frame.getLayoutParams();
+            LayoutParams textPlace = (LayoutParams) text.getLayoutParams();
+            if (under) {
+                textWidth = textPlace.width;
+                textWeight = textPlace.weight;
+                frameGravity = framePlace.gravity;
+                textPlace.width = LayoutParams.MATCH_PARENT;
+                textPlace.weight = 0;
+                framePlace.gravity = android.view.Gravity.END;
+                setOrientation(VERTICAL);
+            } else {
+                textPlace.width = textWidth;
+                textPlace.weight = textWeight;
+                framePlace.gravity = frameGravity;
+                setOrientation(HORIZONTAL);
+            }
+            stacked = under;
+        }
+
+        @Nullable
+        private View frame() {
+            for (int i = 0; i < getChildCount(); i++) {
+                if (getChildAt(i).getId() == android.R.id.widget_frame) return getChildAt(i);
+            }
+            return null;
+        }
+
+        /** The part holding the row's title and summary. */
+        @Nullable
+        private View text() {
+            for (int i = 0; i < getChildCount(); i++) {
+                View part = getChildAt(i);
+                if (part.getId() != android.R.id.widget_frame && part.findViewById(android.R.id.title) != null) return part;
+            }
+            return null;
+        }
+
+        private static int sideMargins(View part) {
+            if (!(part.getLayoutParams() instanceof MarginLayoutParams)) return 0;
+            MarginLayoutParams place = (MarginLayoutParams) part.getLayoutParams();
+            return place.leftMargin + place.rightMargin;
+        }
+    }
+
     /** The first of [parents] that's off, which a greyed-out row names; the last when all are on. */
     static BooleanSetting firstOff(BooleanSetting... parents) {
         for (BooleanSetting parent : parents) {
@@ -417,7 +592,7 @@ final class SettingsRows {
     }
 
     /** A switch row, which a screen reader calls a switch and reads as on or off. */
-    static final class Toggle extends SwitchPreference {
+    static final class Toggle extends SwitchPreference implements RestingRows.Resting {
         /** The switches this one works under, if any, and the summary it shows while one is off. */
         @Nullable private BooleanSetting[] needs;
         @Nullable private CharSequence plain;
@@ -448,6 +623,18 @@ final class SettingsRows {
             if (needs == null) return;
             String note = L10n.f("Turn on %1$s to use this.", L10n.isolate(SwitchLabels.title(firstOff(needs))));
             setSummary(isEnabled() ? plain : plain + " " + note);
+        }
+
+        @Nullable
+        @Override
+        public BooleanSetting waitsOn() {
+            return isEnabled() || needs == null ? null : firstOff(needs);
+        }
+
+        /** Its own description, without the line a greyed-out row adds to it for search. */
+        @Nullable
+        CharSequence description() {
+            return needs == null ? getSummary() : plain;
         }
 
         @Override
@@ -571,6 +758,48 @@ final class SettingsRows {
             showAllText(view);
             ScreenColors.row(view, this);
             view.setAccessibilityDelegate(new RowSemantics(this, Button.class));
+        }
+    }
+
+    /**
+     * Keep a backup file. A switch whose tap asks for the folder first: it goes on once Android's
+     * folder picker hands one over, and a tap while it's on turns it off at once. It stores nothing
+     * itself; {@link BackupFile} keeps the switch and the folder, and turns the row off when the
+     * folder can't be reached any more.
+     */
+    static final class BackupFileRow extends SwitchPreference {
+        private final HushfacebookPreferenceFragment page;
+
+        BackupFileRow(HushfacebookPreferenceFragment page, Context context) {
+            super(context);
+            this.page = page;
+            setKey(BackupFile.ROW);
+            setPersistent(false);
+            setTitle(L10n.t("Keep a backup file"));
+            setSummary(L10n.t("Pick a folder once, and your settings are saved to a file there a few seconds after any "
+                    + "change. The file's name has this Hushfacebook and Facebook version, and Import settings opens it."));
+            setChecked(BackupFile.on());
+            BackupFile.showing(this);
+        }
+
+        @Override
+        protected void onClick() {
+            if (BackupFile.on()) {
+                BackupFile.turnOff(getContext());
+                setChecked(false);
+            } else {
+                SettingsBackupPreference.pickFolder(page);
+            }
+        }
+
+        @Override
+        protected void onBindView(View view) {
+            super.onBindView(view);
+            showAllText(view);
+            ScreenColors.row(view, this);
+            View knob = view.findViewById(android.R.id.switch_widget);
+            if (knob != null) knob.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            view.setAccessibilityDelegate(new RowSemantics(this, Switch.class));
         }
     }
 

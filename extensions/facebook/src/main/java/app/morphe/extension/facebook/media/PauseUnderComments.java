@@ -7,6 +7,7 @@ package app.morphe.extension.facebook.media;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 
 import androidx.annotation.Nullable;
@@ -23,6 +24,7 @@ import app.morphe.extension.facebook.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.diagnostics.HookStatus;
+import app.morphe.extension.shared.settings.HushfacebookPause;
 
 /**
  * Pause reels while comments are open (#266): the reel playing on screen stops when its comment
@@ -68,6 +70,8 @@ public final class PauseUnderComments {
         boolean reel(Object player);
         @Nullable View view(Object player);
         void command(Object player, boolean play);
+        /** Where [player] stands, in ms, or {@link TapToPlay#NO_POSITION}. */
+        int position(Object player);
     }
 
     private static final Players PATCHED = new Players() {
@@ -81,6 +85,7 @@ public final class PauseUnderComments {
         }
         @Nullable public View view(Object player) { return FeedVideoControls.playerView(player); }
         public void command(Object player, boolean play) { FeedVideoControls.commandPlayer(player, play); }
+        public int position(Object player) { return TapToPlay.position(player); }
     };
     static volatile Players access = PATCHED;
 
@@ -93,9 +98,73 @@ public final class PauseUnderComments {
     /** The reel a tap above the comments paused, weakly, so the next tap plays that one again (#617). */
     private static volatile WeakReference<Object> tapped = new WeakReference<>(null);
 
+    /** What the report counts each time a paused reel's start is held as Clean mode ends. */
+    static final String STAYED_PAUSED = "Paused reel stayed paused as Clean mode ended";
+
+    /** The paused reel Clean mode ended on, weakly, until you play it or another reel starts (#770). */
+    private static volatile WeakReference<Object> leftPaused = new WeakReference<>(null);
+    private static volatile long leftPausedAt;
+
     @Nullable private static Handler main;
 
     private PauseUnderComments() {
+    }
+
+    /**
+     * The viewer has just left Clean mode (#770). Facebook starts the reel on screen as its buttons
+     * come back, 5 ms later on 591, a paused one too, and left through its own More sheet's Turn off
+     * clear mode, again as the sheet closes. A reel you paused partway is remembered, so {@link
+     * #holdsAfterClean} can hold those starts. A reel still at its beginning hasn't played yet, and
+     * its first start is left alone.
+     */
+    public static void leftClean() {
+        try {
+            leftPaused = new WeakReference<>(null);
+            if (HushfacebookPause.isPaused() || playingReel() != null) return;
+            Object reel = shownReel();
+            if (reel == null || access.position(reel) < TapToPlay.PARTWAY_MS) return;
+            leftPausedAt = SystemClock.uptimeMillis();
+            leftPaused = new WeakReference<>(reel);
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.REEL_DECLUTTER, "paused reel leaving Clean mode", failure);
+        }
+    }
+
+    /**
+     * Whether this start of [player] waits because it's the reel you had paused as Clean mode ended
+     * (#770). Every start of it waits, Facebook's as its buttons come back, the one as its More sheet
+     * closes and any later one, until you play it yourself: a tap that ended after Clean mode did,
+     * within Tap to play's window. A start of another reel while this one isn't on screen means it
+     * was swiped away, and a start from near its beginning means its player has moved on to another
+     * video; either ends the wait, and so does Pause.
+     */
+    static boolean holdsAfterClean(@Nullable Object player, @Nullable Object trigger) {
+        Object reel = leftPaused.get();
+        if (reel == null || player == null) return false;
+        if (HushfacebookPause.isPaused()) {
+            leftPaused = new WeakReference<>(null);
+            return false;
+        }
+        if (player != reel) {
+            if (access.reel(player) && shownReel() != reel) leftPaused = new WeakReference<>(null);
+            return false;
+        }
+        long now = SystemClock.uptimeMillis();
+        long sinceTap = TapClock.msSinceTap(now);
+        if (sinceTap >= 0 && sinceTap <= TapToPlay.TAP_WINDOW_MS && now - sinceTap > leftPausedAt) {
+            leftPaused = new WeakReference<>(null);
+            Logger.printDebug(() -> "Reel Clean mode: you played the reel you had paused as Clean mode ended");
+            return false;
+        }
+        if (access.position(reel) < TapToPlay.PARTWAY_MS) {
+            leftPaused = new WeakReference<>(null);
+            return false;
+        }
+        HookStatus.counted(FamilyNames.REEL_DECLUTTER, STAYED_PAUSED);
+        long after = now - leftPausedAt;
+        Logger.printDebug(() -> "Reel Clean mode: a paused reel stayed paused, its " + trigger + " start came "
+                + after + " ms after Clean mode ended");
+        return true;
     }
 
     /**
@@ -259,6 +328,7 @@ public final class PauseUnderComments {
         }
         paused = new WeakReference<>(null);
         tapped = new WeakReference<>(null);
+        leftPaused = new WeakReference<>(null);
         access = PATCHED;
     }
 

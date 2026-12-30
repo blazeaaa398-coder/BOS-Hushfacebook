@@ -40,3 +40,14 @@
 - Not device-tested. Facebook launch on the Find X9 Pro is test
   priority 1 for BOS bundle candidate 1.0.43-candidate1; prod stays
   on the pinned v0.28.0 until that passes.
+
+## v0.30.1 (2026-12-30)
+
+Upstream HushFacebook v0.30.0 merged clean (audit: no new hosts, permissions,
+trackers or data collection; Facebook targets unchanged 591.1.0.61.56 /
+589.0.0.103.55, Lite retargeted, Morphe Manager 2.13.0+). BOS deltas kept:
+Save crash file to Downloads off by default; new Text and splash colors patch
+set default off (visual, unconfirmed). GmsCore support stays default off; its
+MicroG option defaults to Morphe MicroG 8 (app.morphe.android.gms, c2dm
+permission app.morphe.android.c2dm), matching MicroG-RE 8.0.1. Anti-tracker
+patches keep upstream default-on. Not device-tested.

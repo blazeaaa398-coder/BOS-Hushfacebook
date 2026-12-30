@@ -122,9 +122,9 @@ public class SettingsNavigationTest {
 
     @Test public void homeAndEveryCategoryAreReachableWithoutRemovingTheModel() {
         assertNotNull(page.navigation);
-        // The chips, five group names, every category, the eight rows that end the page and compact
+        // The chips, five group names, every category, the nine rows that end the page and compact
         // build details stay on the main list.
-        assertEquals(36, home);
+        assertEquals(37, home);
         assertEquals(21, page.sections().size());
         int total = page.getPreferenceScreen().getRootAdapter().getCount();
         Map<String, Object> before = savedValues();
@@ -220,7 +220,7 @@ public class SettingsNavigationTest {
         list().setSelection(position("action_show_account_card"));
         layout(column);
         column.collapse();
-        assertTrue(column.getScrollY() > 0);
+        assertFalse("the list never left its top", HeaderColumn.atTop(list()));
 
         tap("action_show_account_card");
         layout(column);
@@ -254,9 +254,9 @@ public class SettingsNavigationTest {
         for (int i = report; i < home - 1; i++) bottom.add(((Preference) list().getItemAtPosition(i)).getKey());
         assertEquals(Arrays.asList(SettingsNavigation.REPORT,
                 SettingsNavigation.LIST_TOGGLE, SettingsNavigation.GRID_TOGGLE,
-                "action_export_settings", "action_import_settings", "action_meta_sees_switches",
+                "action_export_settings", "action_import_settings", BackupFile.ROW, "action_meta_sees_switches",
                 SettingsNavigation.SUSPENDED, HushfacebookPages.SUPPORT), bottom);
-        for (String key : new String[]{"action_export_settings", "action_import_settings"}) {
+        for (String key : new String[]{"action_export_settings", "action_import_settings", BackupFile.ROW}) {
             assertFalse(key + " still sits in a section's card",
                     page.findPreference(key).getParent() instanceof android.preference.PreferenceCategory);
         }
@@ -346,6 +346,50 @@ public class SettingsNavigationTest {
             page.onRestartPendingChanged();
             ShadowLooper.idleMainLooper();
         }
+    }
+
+    /**
+     * Pass 9: in search the box and the count sit over a list that runs past the bottom of the
+     * screen until the top scrolls away, and the green button, at the list's bottom, was out of
+     * sight. It's held at the bottom of the screen, as on a section's page, and goes back down
+     * as the top scrolls away.
+     */
+    @Test public void theGreenButtonShowsAtTheBottomOfTheScreenInSearch() {
+        HeaderColumn column = (HeaderColumn) dialog.getView();
+        View searchButton = findDescribed(column, L10n.t("Search settings"));
+        assertTrue(searchButton instanceof android.widget.ImageButton);
+        assertTrue(searchButton.performClick());
+        findSearch(column).setText("Reaction face size");
+        ShadowLooper.idleMainLooper();
+        try {
+            HushfacebookPreferenceFragment.restartPending.add(Settings.BOTTOM_TAB_BAR.key);
+            page.onRestartPendingChanged();
+            ShadowLooper.idleMainLooper();
+            layout(column);
+            assertTrue(restartShown());
+            assertTrue("the list didn't run past the bottom in search", column.hiddenBelow() > 0);
+            int bottom = column.getHeight() - column.getPaddingBottom();
+            assertEquals("the green button sat below the screen", bottom, shownBottom(restartBar()));
+            column.collapse();
+            assertEquals(0, column.hiddenBelow());
+            assertEquals(bottom, shownBottom(restartBar()));
+        } finally {
+            HushfacebookPreferenceFragment.restartPending.clear();
+            page.onRestartPendingChanged();
+            ShadowLooper.idleMainLooper();
+        }
+    }
+
+    /** Where [view] ends on screen, from the top of the settings column, after scrolls and lifts, past its bottom margin. */
+    private int shownBottom(View view) {
+        View column = dialog.getView();
+        float bottom = view.getHeight() + ((android.view.ViewGroup.MarginLayoutParams) view.getLayoutParams()).bottomMargin;
+        for (View at = view; at != column; ) {
+            bottom += at.getTop() + at.getTranslationY();
+            at = (View) at.getParent();
+            bottom -= at.getScrollY();
+        }
+        return Math.round(bottom);
     }
 
     /** Support Hushfacebook is the last row of the main page, over the build details, and opens the project link. */
@@ -1229,6 +1273,15 @@ public class SettingsNavigationTest {
             assertNotNull("The back action must remain available", back);
             android.view.ViewGroup bar = (android.view.ViewGroup) back.getParent();
             android.view.ViewGroup heading = (android.view.ViewGroup) title.getParent();
+            // The search waits behind the bar's button on the main page too.
+            for (int at = 0; at < bar.getChildCount(); at++) {
+                View child = bar.getChildAt(at);
+                if (child instanceof android.widget.ImageButton
+                        && L10n.t("Search settings").contentEquals(String.valueOf(child.getContentDescription()))) {
+                    assertTrue(child.performClick());
+                }
+            }
+            ShadowLooper.idleMainLooper();
             EditText search = findSearch(root);
             View clear = findDescribed(root, L10n.t("Clear search"));
             assertNotNull("The search must retain its clear action", clear);
@@ -1265,12 +1318,12 @@ public class SettingsNavigationTest {
             assertTrue("The search must sit below the page title", search.getTop() + ((View) search.getParent()).getTop()
                     >= bar.getBottom());
             if (scale == 1f) {
-                assertEquals(22 * density, title.getTextSize(), 0.1f);
+                assertEquals(SettingsDialog.TITLE_SP * density, title.getTextSize(), 0.1f);
                 assertEquals(View.INVISIBLE, clear.getVisibility());
                 assertEquals(4 * density, bar.getPaddingStart(), 0.1f);
-                assertEquals(12 * density, bar.getPaddingEnd(), 0.1f);
+                assertEquals(4 * density, bar.getPaddingEnd(), 0.1f);
                 assertEquals(4 * density, heading.getPaddingStart(), 0.1f);
-                assertEquals(12 * density, heading.getPaddingEnd(), 0.1f);
+                assertEquals(4 * density, heading.getPaddingEnd(), 0.1f);
             }
             search.setText("video");
             assertEquals(View.VISIBLE, clear.getVisibility());
@@ -1279,6 +1332,10 @@ public class SettingsNavigationTest {
             assertEquals("", search.getText().toString());
             assertEquals(home, list().getCount());
             android.app.Dialog shown = dialog.getDialog();
+            // The first Back folds the open search, the next one leaves.
+            assertTrue(back.performClick());
+            assertTrue(shown.isShowing());
+            assertEquals(View.GONE, ((View) search.getParent()).getVisibility());
             assertTrue(back.performClick());
             assertFalse(shown.isShowing());
         } finally {
@@ -2607,14 +2664,17 @@ public class SettingsNavigationTest {
         assertNull("a build without the theme", page.findPreference(Settings.AMOLED_BLACK.key));
     }
 
-    /** #683: Search has the group order switch, off, saying it sorts what's loaded so far, only when the patch is in. */
+    /**
+     * #683: Search has the group order switch, off, only when the patch is in. #715: it says a later
+     * page's groups go in among the ones not reached yet, as they do.
+     */
     @Test
     public void searchHasTheBiggestGroupsFirstSwitch() {
         page.navigation.navigate("Search");
         Preference groups = page.findPreference(Settings.SORT_GROUP_SEARCH.key);
         assertNotNull("the group order switch", groups);
         assertEquals("Biggest groups first", groups.getTitle().toString());
-        assertTrue(groups.getSummary().toString(), groups.getSummary().toString().contains("loaded so far"));
+        assertTrue(groups.getSummary().toString(), groups.getSummary().toString().contains("among the ones you haven't reached yet"));
         assertFalse("off by default", ((SwitchPreference) groups).isChecked());
 
         PatchFamily.inBuildForTests.remove(PatchFamily.GROUP_SEARCH_ORDER);
@@ -2675,9 +2735,11 @@ public class SettingsNavigationTest {
         reopenOn(state);
     }
 
+    /** The main page's bar, with its search folded behind the bar's button unless a search is typed. */
     private void assertMainToolbar() {
         assertEquals("Hushfacebook", findHeading(dialog.getView()).getText().toString());
-        assertEquals(View.VISIBLE, ((View) findSearch(dialog.getView()).getParent()).getVisibility());
+        EditText search = findSearch(dialog.getView());
+        assertEquals(search.length() > 0 ? View.VISIBLE : View.GONE, ((View) search.getParent()).getVisibility());
     }
 
     /** The green Tap to apply changes button under the page. */

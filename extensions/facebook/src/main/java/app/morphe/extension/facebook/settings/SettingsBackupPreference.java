@@ -84,8 +84,10 @@ import app.morphe.extension.facebook.misc.ReelsTextSize;
 import app.morphe.extension.facebook.misc.TextSize;
 import app.morphe.extension.facebook.feed.PostAge;
 import app.morphe.extension.facebook.feed.ReactionCeiling;
+import app.morphe.extension.facebook.feed.ReactionsLeftOut;
 import app.morphe.extension.facebook.theme.AccentColor;
 import app.morphe.extension.facebook.theme.MarkColors.Mark;
+import app.morphe.extension.facebook.theme.TextColors;
 import app.morphe.extension.facebook.navigation.FeedsSubtab;
 import app.morphe.extension.facebook.navigation.StartTab;
 import app.morphe.extension.facebook.navigation.TabOrder;
@@ -125,6 +127,12 @@ public class SettingsBackupPreference extends Preference {
     /** Reset settings and Undo the reset act at once, with no file and no picker. */
     static final int RESET = 7313;
     static final int UNDO_RESET = 7314;
+    /**
+     * Keep a backup file's folder picker, held by the same screen as the file pickers. The
+     * settings page answers this code before the font and picture pickers, so it can't be one of
+     * theirs (7313 to 7316): at 7315 it took the emoji font file's answer.
+     */
+    static final int BACKUP_FOLDER = 7317;
 
     /** What a settings file is saved as. */
     static final String MIME_TYPE = "application/json";
@@ -281,7 +289,7 @@ public class SettingsBackupPreference extends Preference {
      * @return whether the request was one of these rows'.
      */
     static boolean onPageResult(HushfacebookPreferenceFragment page, int request, int result, @Nullable Intent data) {
-        if (request != EXPORT && request != IMPORT) return false;
+        if (request != EXPORT && request != IMPORT && request != BACKUP_FOLDER) return false;
         Activity activity = page.getActivity();
         Context context = activity != null ? activity.getApplicationContext() : Utils.getContext();
         if (context != null) picked(context, request, result, data);
@@ -291,6 +299,7 @@ public class SettingsBackupPreference extends Preference {
     /** The picker intent for [action], or null for a row that has none. */
     @Nullable
     static Intent picker(int action) {
+        if (action == BACKUP_FOLDER) return BackupFile.picker();
         if (action != EXPORT && action != IMPORT) return null;
         Intent intent = new Intent(action == EXPORT ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE);
@@ -316,6 +325,10 @@ public class SettingsBackupPreference extends Preference {
      * page left it says to pick the file again rather than dropping it without a word.
      */
     static void picked(Context context, int request, int result, @Nullable Intent data) {
+        if (request == BACKUP_FOLDER) {
+            BackupFile.picked(context, result, data);
+            return;
+        }
         if (request != EXPORT && request != IMPORT) return;
         Uri uri = result == Activity.RESULT_OK && data != null ? data.getData() : null;
         if (uri == null) return; // Cancelled: nothing to do and nothing to say.
@@ -330,6 +343,12 @@ public class SettingsBackupPreference extends Preference {
             return;
         }
         readForPreview(page, uri);
+    }
+
+    /** Opens Keep a backup file's folder picker, the way Export opens its file picker. */
+    static void pickFolder(HushfacebookPreferenceFragment page) {
+        if (OWNER.get() != null || stillStalled()) return;
+        pickFile(page, BACKUP_FOLDER);
     }
 
     /** Forgets the newest page, as a new process starts with none. For tests. */
@@ -525,6 +544,9 @@ public class SettingsBackupPreference extends Preference {
             if (snapshot.menuTilesChange() != null) parts.add(menuTilesSentence(snapshot.menuTilesChange()));
             if (snapshot.tileOrderChange() != null) parts.add(tileOrderSentence(snapshot.tileOrderChange()));
             if (snapshot.feedTypesChange() != null) parts.add(feedTypesSentence(snapshot.feedTypesChange()));
+            if (snapshot.leftOutReactionsChange() != null) {
+                parts.add(leftOutReactionsSentence(snapshot.leftOutReactionsChange()));
+            }
             if (snapshot.tabOrderChange() != null) parts.add(tabOrderSentence(snapshot.tabOrderChange()));
             if (snapshot.homeFeedChange() != null) parts.add(homeFeedSentence(snapshot.homeFeedChange()));
             if (snapshot.reelsOrderChange() != null) parts.add(reelsOrderSentence(snapshot.reelsOrderChange()));
@@ -550,6 +572,7 @@ public class SettingsBackupPreference extends Preference {
             if (snapshot.badgeChange() != null) parts.add(markColorSentence(Mark.BADGE, snapshot.badgeChange()));
             if (snapshot.logoChange() != null) parts.add(markColorSentence(Mark.LOGO, snapshot.logoChange()));
             if (snapshot.tabChange() != null) parts.add(markColorSentence(Mark.TAB, snapshot.tabChange()));
+            if (snapshot.messengerChange() != null) parts.add(markColorSentence(Mark.MESSENGER, snapshot.messengerChange()));
             if (snapshot.chatBackgroundChange() != null) parts.add(chatBackgroundSentence(snapshot.chatBackgroundChange()));
             if (snapshot.headerTextChange() != null) parts.add(headerTextSentence(snapshot.headerTextChange()));
             if (snapshot.headerFontChange() != null) parts.add(headerFontSentence(snapshot.headerFontChange()));
@@ -560,6 +583,9 @@ public class SettingsBackupPreference extends Preference {
             }
             for (Map.Entry<StringSetting, String> colour : snapshot.topBarColorChanges().entrySet()) {
                 parts.add(topBarColorSentence(colour.getKey(), colour.getValue()));
+            }
+            for (Map.Entry<StringSetting, String> colour : snapshot.textColorChanges().entrySet()) {
+                parts.add(textColorSentence(colour.getKey(), colour.getValue()));
             }
             if (snapshot.seenKeep != null && snapshot.changes().containsKey(SettingsBackup.SEEN_KEEP)) {
                 parts.add(L10n.f("Posts you've seen will stay hidden for %1$s.",
@@ -576,6 +602,15 @@ public class SettingsBackupPreference extends Preference {
             }
             if (snapshot.breakReels != null && snapshot.changes().containsKey(SettingsBackup.BREAK_REELS)) {
                 parts.add(breakReelsSentence(snapshot.breakReels));
+            }
+            if (snapshot.breakDaily != null && snapshot.changes().containsKey(SettingsBackup.BREAK_DAILY_LIMIT)) {
+                parts.add(breakDailySentence(snapshot.breakDaily));
+            }
+            if (snapshot.nightFrom != null && snapshot.changes().containsKey(SettingsBackup.NIGHT_FROM)) {
+                parts.add(nightHourSentence(snapshot.nightFrom, true));
+            }
+            if (snapshot.nightUntil != null && snapshot.changes().containsKey(SettingsBackup.NIGHT_UNTIL)) {
+                parts.add(nightHourSentence(snapshot.nightUntil, false));
             }
             if (snapshot.watchedKeep != null && snapshot.changes().containsKey(SettingsBackup.WATCHED_KEEP)) {
                 parts.add(watchedKeepSentence(snapshot.watchedKeep));
@@ -883,6 +918,18 @@ public class SettingsBackupPreference extends Preference {
         return L10n.f("With Also break after reels on, a break will start after %1$d reels.", reels.count);
     }
 
+    /** The sentence that says how long Daily total allows a day, after an import. */
+    static String breakDailySentence(BreakTimer.Daily daily) {
+        return L10n.f("With Daily total on, Home, Feeds, Video and Reels will be covered for the rest of the day after %1$s.",
+                HushfacebookPreferenceFragment.dailyLabel(daily));
+    }
+
+    /** The sentence that says when Night hours start ([from]) or end after an import. */
+    static String nightHourSentence(QuietHour hour, boolean from) {
+        String time = HushfacebookPreferenceFragment.quietHourLabel(hour);
+        return from ? L10n.f("Night hours will start at %1$s.", time) : L10n.f("Night hours will end at %1$s.", time);
+    }
+
     /** The sentence that says how long Recently watched keeps an entry, after an import. */
     static String watchedKeepSentence(RecentlyWatched.Keep keep) {
         if (keep == RecentlyWatched.Keep.UNTIL_CLEARED) {
@@ -928,6 +975,8 @@ public class SettingsBackupPreference extends Preference {
                 case LOGO: return L10n.t("If your patched Facebook includes Badge and logo colors, the logo will be Facebook's blue.");
                 case TAB: return L10n.t("If your patched Facebook includes Badge and logo colors, the selected tab will be "
                         + "Facebook's color.");
+                case MESSENGER: return L10n.t("If your patched Facebook includes Badge and logo colors, the Messenger "
+                        + "button's count will take the badge color.");
                 default: return L10n.t("If your patched Facebook includes Badge and logo colors, badges will be Facebook's red.");
             }
         }
@@ -936,6 +985,8 @@ public class SettingsBackupPreference extends Preference {
                     L10n.isolate(code));
             case TAB: return L10n.f("If your patched Facebook includes Badge and logo colors, the selected tab will be %1$s.",
                     L10n.isolate(code));
+            case MESSENGER: return L10n.f("If your patched Facebook includes Badge and logo colors, the Messenger button's "
+                    + "count will be %1$s.", L10n.isolate(code));
             default: return L10n.f("If your patched Facebook includes Badge and logo colors, badges will be %1$s.",
                     L10n.isolate(code));
         }
@@ -1009,6 +1060,8 @@ public class SettingsBackupPreference extends Preference {
         if (row == SettingsBackup.BLUR) return L10n.t("Blur strength");
         if (row == SettingsBackup.TAB_BAR_WIDTH) return L10n.t("Tab bar width");
         if (row == SettingsBackup.TAB_BAR_HEIGHT) return L10n.t("Tab bar height");
+        if (row == SettingsBackup.FEED_COLUMN_WIDTH) return L10n.t("Feed column width");
+        if (row == SettingsBackup.FACE_SIZE) return L10n.t("Reaction face size");
         if (row == SettingsBackup.POST_PICTURE_SIZE) return L10n.t("Picture size on posts");
         if (row == SettingsBackup.COMMENT_PICTURE_SIZE) return L10n.t("Picture size on comments");
         if (row == SettingsBackup.REEL_PICTURE_SIZE) return L10n.t("Picture size on reels");
@@ -1023,6 +1076,19 @@ public class SettingsBackupPreference extends Preference {
      */
     static String topBarColorSentence(StringSetting row, String code) {
         String title = row == SettingsBackup.TOP_BAR_SECOND ? L10n.t("Top bar second color") : L10n.t("Top bar color");
+        if (code.isEmpty()) return L10n.f("The %1$s row will go back to its default.", title);
+        return L10n.f("The %1$s row will be set to %2$s.", title, L10n.isolate(code));
+    }
+
+    /**
+     * The sentence that says what a Text and splash colors row ({@link SettingsBackup#TEXT_COLORS}) will
+     * hold after an import, [code] blank or a code (#721).
+     */
+    static String textColorSentence(StringSetting row, String code) {
+        String title = L10n.t("Post text color");
+        for (TextColors.Part part : TextColors.Part.values()) {
+            if (TextColors.setting(part) == row) title = HushfacebookPreferenceFragment.textColorTitle(part);
+        }
         if (code.isEmpty()) return L10n.f("The %1$s row will go back to its default.", title);
         return L10n.f("The %1$s row will be set to %2$s.", title, L10n.isolate(code));
     }
@@ -1162,6 +1228,15 @@ public class SettingsBackupPreference extends Preference {
         if (types == 0) return L10n.t("Your list of feed types to hide will be empty.");
         return L10n.quantity(types, "Your list of feed types to hide will hold %1$d type.",
                 "Your list of feed types to hide will hold %1$d types.", types);
+    }
+
+    /** The sentence that says which reactions the previews will leave out after an import (#721). */
+    static String leftOutReactionsSentence(String list) {
+        List<String> codes = ReactionsLeftOut.codes(list);
+        if (codes.isEmpty()) return L10n.t("Every reaction will show in the reaction previews.");
+        List<String> names = new ArrayList<>();
+        for (String code : codes) names.add(ReactionsLeftOut.label(code));
+        return L10n.f("The reaction previews will leave out %1$s.", L10n.join(names));
     }
 
     /** The sentence that says the order the tab bar will have after an import. */
@@ -1391,6 +1466,8 @@ public class SettingsBackupPreference extends Preference {
                     + (snapshot.menuTilesChange() == null ? "" : " " + menuTilesSentence(snapshot.menuTilesChange()))
                     + (snapshot.tileOrderChange() == null ? "" : " " + tileOrderSentence(snapshot.tileOrderChange()))
                     + (snapshot.feedTypesChange() == null ? "" : " " + feedTypesSentence(snapshot.feedTypesChange()))
+                    + (snapshot.leftOutReactionsChange() == null ? ""
+                            : " " + leftOutReactionsSentence(snapshot.leftOutReactionsChange()))
                     + (snapshot.tabOrderChange() == null ? "" : " " + tabOrderSentence(snapshot.tabOrderChange()))
                     + (snapshot.homeFeedChange() == null ? "" : " " + homeFeedSentence(snapshot.homeFeedChange()))
                     + (snapshot.reelsOrderChange() == null ? "" : " " + reelsOrderSentence(snapshot.reelsOrderChange()))
@@ -1415,6 +1492,7 @@ public class SettingsBackupPreference extends Preference {
                     + (snapshot.badgeChange() == null ? "" : " " + markColorSentence(Mark.BADGE, snapshot.badgeChange()))
                     + (snapshot.logoChange() == null ? "" : " " + markColorSentence(Mark.LOGO, snapshot.logoChange()))
                     + (snapshot.tabChange() == null ? "" : " " + markColorSentence(Mark.TAB, snapshot.tabChange()))
+                    + (snapshot.messengerChange() == null ? "" : " " + markColorSentence(Mark.MESSENGER, snapshot.messengerChange()))
                     + (snapshot.chatBackgroundChange() == null ? "" : " " + chatBackgroundSentence(snapshot.chatBackgroundChange()))
                     + (snapshot.headerTextChange() == null ? "" : " " + headerTextSentence(snapshot.headerTextChange()))
                     + (snapshot.headerFontChange() == null ? "" : " " + headerFontSentence(snapshot.headerFontChange()))
@@ -1428,6 +1506,12 @@ public class SettingsBackupPreference extends Preference {
                             : " " + breakLengthSentence(snapshot.breakLength))
                     + (snapshot.breakReels == null || !snapshot.changes().containsKey(SettingsBackup.BREAK_REELS) ? ""
                             : " " + breakReelsSentence(snapshot.breakReels))
+                    + (snapshot.breakDaily == null || !snapshot.changes().containsKey(SettingsBackup.BREAK_DAILY_LIMIT) ? ""
+                            : " " + breakDailySentence(snapshot.breakDaily))
+                    + (snapshot.nightFrom == null || !snapshot.changes().containsKey(SettingsBackup.NIGHT_FROM) ? ""
+                            : " " + nightHourSentence(snapshot.nightFrom, true))
+                    + (snapshot.nightUntil == null || !snapshot.changes().containsKey(SettingsBackup.NIGHT_UNTIL) ? ""
+                            : " " + nightHourSentence(snapshot.nightUntil, false))
                     + (snapshot.watchedKeep == null || !snapshot.changes().containsKey(SettingsBackup.WATCHED_KEEP) ? ""
                             : " " + watchedKeepSentence(snapshot.watchedKeep));
             accepted =Utils.runOnBackgroundThread(() -> {

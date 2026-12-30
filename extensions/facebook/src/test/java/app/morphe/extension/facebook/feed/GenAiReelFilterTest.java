@@ -30,6 +30,7 @@ import java.util.List;
 import app.morphe.extension.facebook.feed.FeedGuardForTests.ReelItem;
 import app.morphe.extension.facebook.feed.FeedGuardForTests.ReelModel;
 import app.morphe.extension.facebook.reels.FeedVideoAlone;
+import app.morphe.extension.facebook.reels.FollowedReels;
 import app.morphe.extension.facebook.reels.FollowedReelsForTests;
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
@@ -108,6 +109,7 @@ public class GenAiReelFilterTest {
         FollowedReelsForTests.forgetOpenings();
         PauseForTests.resume();
         Settings.HIDE_AI_DETECTED_REELS.resetToDefault();
+        Settings.HIDE_AI_LABELLED_POSTS.resetToDefault();
         StoryFlag.cachedMembers = null;
         GenAiReelFilter.READERS.clear();
         FeedFilterCounters.clear();
@@ -193,6 +195,26 @@ public class GenAiReelFilterTest {
                 + "was_detected_as_ai_generated. Removed: was_detected_as_ai_generated 1", line(GenAiReelFilter.PAGES_ROUTE));
         assertTrue(line(GenAiReelFilter.ITEMS_ROUTE), line(GenAiReelFilter.ITEMS_ROUTE).startsWith(
                 GenAiReelFilter.ITEMS_ROUTE + ": 2 lists, 2 items, 1 removed"));
+    }
+
+    /**
+     * A reel its creator labelled shows the same AI label, so it goes once posts labelled as AI do
+     * (#769). With that switch off it stays, and one labelled false stays either way.
+     */
+    @Test
+    public void aReelItsCreatorLabelledGoesWithTheLabelSwitch() {
+        Settings.HIDE_AI_DETECTED_REELS.save(true);
+        ReelItem labelled = reel(attribution(false).holding(GenAiLabel.SELF_DISCLOSED_FLAG, true));
+        ReelItem unlabelled = reel(attribution(false).holding(GenAiLabel.SELF_DISCLOSED_FLAG, false));
+        Collection<?> page = page(labelled, unlabelled);
+        assertSame(page, filter(page));
+
+        Settings.HIDE_AI_LABELLED_POSTS.save(true);
+        assertEquals(Collections.singletonList(unlabelled), new ArrayList<>(filter(page)));
+        assertTrue(line(GenAiReelFilter.ITEMS_ROUTE), line(GenAiReelFilter.ITEMS_ROUTE).contains("Removed: creator label 1"));
+
+        Settings.HIDE_AI_DETECTED_REELS.save(false);
+        assertSame("the label switch alone reached Reels", page, filter(page));
     }
 
     /** A one-item insert of a flagged reel comes back empty, which is what makes the patch skip the insert (#47). */
@@ -317,6 +339,21 @@ public class GenAiReelFilterTest {
         Section first = new Section(new ArrayList<>(Arrays.asList(shared, reel(attribution(true)))));
         GenAiReelFilter.withoutAiSections(Collections.singletonList(first), MODEL, FINDER, NO_STORY_INFO);
         assertEquals(Collections.singletonList(shared), first.items);
+    }
+
+    /**
+     * #710: the reel the controller launched the viewer with stays even when no player opening was
+     * seen in time, as on a cold start from a link, and the next flagged reel still goes.
+     */
+    @Test
+    public void theReelAViewerWasLaunchedWithStaysWithoutAnOpening() {
+        Settings.HIDE_AI_DETECTED_REELS.save(true);
+        ReelItem linked = reel(attribution(true));
+        ReelItem flagged = reel(attribution(true));
+        FollowedReels.injectedVideo(Collections.singletonList(linked));
+
+        assertEquals(Collections.singletonList(linked), new ArrayList<>(filter(page(linked, flagged))));
+        assertTrue("a later page loses its flagged first reel", filter(page(reel(attribution(true)))).isEmpty());
     }
 
     /**

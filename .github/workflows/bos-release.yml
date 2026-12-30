@@ -19,6 +19,27 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :patches:buildAndroid generatePatchesList --no-daemon --dependency-verification off
+      - name: Verify BOS defaults
+        run: |
+          python3 - <<'PY'
+          import json, glob, zipfile
+          d = json.load(open("patches-list.json"))
+          print("version", d.get("version"), "patches", len(d["patches"]))
+          assert str(d.get("version")).lstrip("v") == "0.30.1", d.get("version")
+          by = {}
+          for p in d["patches"]:
+              by.setdefault(p["name"], []).append(p.get("use", p.get("default")))
+          for name, want in {"Text and splash colors": False, "GmsCore support": False,
+                             "Block ad telemetry": True, "Disable Audience Network": True,
+                             "Hold back analytics uploads": True, "Hide read receipts": True}.items():
+              assert by.get(name) == [want], (name, by.get(name), want)
+          mpp = [x for x in glob.glob("patches/build/libs/patches-*.mpp") if "sources" not in x and "javadoc" not in x]
+          assert len(mpp) == 1, mpp
+          z = zipfile.ZipFile(mpp[0])
+          blob = b"\n".join(z.read(n) for n in z.namelist() if n.endswith(".class"))
+          assert b"app.morphe.android.c2dm" in blob
+          print("BOS defaults ok, MicroG 8 c2dm present, entries", len(z.namelist()))
+          PY
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -29,5 +50,5 @@ jobs:
           test -n "$MPP"
           gh release create "v$VERSION" "$MPP" patches-list.json \
             --title "BOS v$VERSION" \
-            --notes "BOS fork build of v$VERSION with security/privacy fixes. See BOS-AUDIT.md / BOS-SECURITY.md if present." \
+            --notes "Improved version: code rechecked, trackers removed, no data collected. Upstream HushFacebook v0.30.0 merged clean: settings/feed/reels/profile fixes, Lite retargeted, Facebook targets unchanged (591.1.0.61.56, 589.0.0.103.55), Morphe Manager 2.13.0 or newer. BOS defaults preserved: Save crash file to Downloads off, new Text and splash colors default off (visual, unconfirmed), GmsCore support default off with Morphe MicroG 8 (app.morphe.android.gms) as its MicroG option default, anti-tracker patches default on. No new hosts, permissions or data collection. Not device-tested." \
             || gh release upload "v$VERSION" "$MPP" patches-list.json --clobber

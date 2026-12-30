@@ -72,7 +72,8 @@ internal const val OVERRIDE = "$BOTTOM_TAB_BAR->override(I)I"
  * Hide the tab bar on the Reels tab takes the bar off that tab alone (ReelsTabBarHidden.kt).
  * Hold the profile tab for Activity log answers a long press on the profile tab (#605, ProfileTabHold.kt).
  * Classic Home and Menu tabs puts the newer layout's bar back the classic way through Tab order's
- * call in the tab bar's list builder (#724, ClassicTabs.java, TabOrderPatch.kt).
+ * call in the tab bar's list builder (#724, ClassicTabs.java, TabOrderPatch.kt), and hands the Menu
+ * buttons Facebook then leaves nothing to run an opener of the Menu tab (ClassicMenuButton.kt).
  * Hold the Home tab for Hushfacebook settings answers one on Home through the same hook (#605,
  * HomeTabHold.java), and Hold the Home tab to pick a post age lists Hide posts older than's
  * choices there instead (#669, HomeTabAges.java).
@@ -85,7 +86,8 @@ val bottomTabBarPatch = patch(
         "where it's easier to reach. `Tab bar position` can also put it at the top, as older Facebook had it, or " +
         "leave it where Facebook puts it. `Tab bar while scrolling` lets it slide away as you scroll or keeps it on " +
         "screen, and another switch keeps the top bar on screen. One gives " +
-        "tablets and unfolded phones the phone layout so the bar can move there too, and another keeps the feed in " +
+        "tablets and unfolded phones the phone layout so the bar can move there too, or Facebook's own tablet layout " +
+        "on an account that hasn't been given it, and another keeps the feed in " +
         "a column down the middle on those big screens. One makes the top bar and " +
         "the tab bar see-through. `Top bar color` paints the top bar on Home and the strip behind the status bar a " +
         "color you type, and `Top bar second color` turns that into a fade from left to right. Blank keeps " +
@@ -149,6 +151,13 @@ val bottomTabBarPatch = patch(
         } catch (moved: PatchException) {
             patchLog.warning("${moved.message}. The patch goes on with the Reels shelf's cards as Facebook sizes them.")
         }
+        // A feed photo's box is worked out from the centered column's width on a big screen (#531).
+        // A moved sizer only leaves photos sized for the window, so the rest of the patch goes on.
+        try {
+            hookFeedPhotoWidth(feedPhotoSizer())
+        } catch (moved: PatchException) {
+            patchLog.warning("${moved.message}. The patch goes on with feed photos sized for the window.")
+        }
         // Search tab puts Facebook's own Search tab in the bar (#706). A moved flag only costs that
         // switch, so the rest of the patch goes on. See SearchTabFlag.kt.
         try {
@@ -156,12 +165,30 @@ val bottomTabBarPatch = patch(
         } catch (moved: PatchException) {
             patchLog.warning("${moved.message}. The patch goes on without Search tab.")
         }
+        // Search tab's keyboard on every entry, Keyboard on a second tap and Classic search icon
+        // (#721). A moved site only costs those, so the rest of the patch goes on. See SearchTabKeyboard.kt.
+        try {
+            hookSearchTabKeyboard(searchTabKeyboardSites())
+        } catch (moved: PatchException) {
+            patchLog.warning("${moved.message}. The patch goes on without Search tab's keyboard and icon switches.")
+        }
         // Classic Home and Menu tabs hands the shown tabs to the extension through Tab order's call,
         // which Hide tabs may have put in already (#724). A moved builder only costs that switch.
         try {
             hookTabOrder()
         } catch (moved: PatchException) {
             patchLog.warning("${moved.message}. The patch goes on without Classic Home and Menu tabs.")
+        }
+        // With Menu back on the bar, Facebook leaves its other Menu buttons, the Reels header's
+        // among them, nothing to run, and they open the Menu tab instead (#724, ClassicMenuButton.kt).
+        // A moved set-up only leaves those buttons as Facebook has them.
+        try {
+            hookClassicMenuButton()
+        } catch (moved: PatchException) {
+            patchLog.warning(
+                "${moved.message}. The patch goes on with the Reels header's Menu button doing nothing under " +
+                    "Classic Home and Menu tabs.",
+            )
         }
         enableStatus("bottomTabBar")
     }

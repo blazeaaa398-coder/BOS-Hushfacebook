@@ -13,13 +13,17 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
 
+import com.facebook.feed.tab.FeedTab;
 import com.facebook.graphql.model.GraphQLStory;
+import com.facebook.katana.activity.FbMainTabActivity;
+import com.facebook.video.videohome.tab.WatchTab;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
@@ -158,6 +162,85 @@ public class FollowedReelsTest {
         Object next = new Object();
         viewerPage(next, notFollowedSection());
         assertTrue(viewerPage(next, notFollowedSection()).isEmpty());
+    }
+
+    /**
+     * Facebook fills the feed's own reels on Home too, and ten pages of those emptied in a burst
+     * raised the toast over the feed with no viewer open (S22 2026-12-29). With the main screen on
+     * Home and no viewer open, the run keeps that viewer filtered and says nothing. Once the Reels
+     * tab shows, the next emptied page of the same run stops the filtering with the toast. A Warion
+     * viewer open over Home is on screen too, with Open feed videos on their own off.
+     */
+    @Test
+    public void aRunWithNoViewerOnScreenKeepsFilteringAndSaysNothing() {
+        Settings.FOLLOWED_REELS_ONLY.save(true);
+        ShadowToast.reset();
+        FbMainTabActivity main = Robolectric.buildActivity(FbMainTabActivity.class).setup().get();
+        main.currentTab = new FeedTab();
+        FeedVideoAlone.inFront(main);
+        Object homeReels = new Object();
+        viewerPage(homeReels, notFollowedSection());
+        for (int i = 1; i <= 2 * FollowedReels.EMPTIED_PAGES_LIMIT; i++) {
+            assertTrue("page " + i, viewerPage(homeReels, notFollowedSection()).isEmpty());
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertNull("a toast over Home", ShadowToast.getLatestToast());
+        String sections = line(FollowedReels.SECTIONS_ROUTE);
+        assertFalse(sections, sections.contains(FollowedReels.SHOWING_ALL));
+        assertTrue(sections, sections.contains(FollowedReels.HELD_OFF_SCREEN + " 1"));
+
+        main.currentTab = new WatchTab();
+        assertTrue(viewerPage(homeReels, notFollowedSection()).isEmpty());
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("Filters ran out of reels, so these aren't filtered.", ShadowToast.getTextOfLatestToast());
+        assertTrue(line(FollowedReels.SECTIONS_ROUTE).contains(FollowedReels.SHOWING_ALL + " 1"));
+
+        ShadowToast.reset();
+        main.currentTab = new FeedTab();
+        Object fragment = new Object();
+        FeedVideoAlone.warionOpening(fragment, true);
+        Object overHome = new Object();
+        viewerPage(overHome, notFollowedSection());
+        for (int i = 0; i < FollowedReels.EMPTIED_PAGES_LIMIT; i++) {
+            viewerPage(overHome, notFollowedSection());
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("a Warion viewer over Home kept the viewer filtered",
+                "Filters ran out of reels, so these aren't filtered.", ShadowToast.getTextOfLatestToast());
+        assertTrue(line(FollowedReels.SECTIONS_ROUTE).contains(FollowedReels.SHOWING_ALL + " 2"));
+        FeedVideoAlone.warionClosed(fragment);
+    }
+
+    /**
+     * #769: on 591 the Reels tab is handed one reel per page as you swipe, about three seconds apart
+     * (S22 2026-12-22), so ten filtered reels in a row stopped all filtering for the viewer and every
+     * reel came back mid-scroll. Pages that far apart are swipes, not Facebook fetching page after
+     * empty page: the viewer stays filtered and says nothing. A burst of emptied pages, each within
+     * milliseconds of the last, still stops it.
+     */
+    @Test
+    public void aRunAtThePaceOfSwipesKeepsTheViewerFiltered() {
+        Settings.FOLLOWED_REELS_ONLY.save(true);
+        ShadowToast.reset();
+        long[] clock = {5_000L};
+        FollowedReels.clockForTests = () -> clock[0];
+        Object viewer = new Object();
+        viewerPage(viewer, notFollowedSection());
+        for (int i = 1; i <= 3 * FollowedReels.EMPTIED_PAGES_LIMIT; i++) {
+            clock[0] += 2_800;
+            assertTrue("page " + i, viewerPage(viewer, notFollowedSection()).isEmpty());
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertNull("a toast for a run of swipes", ShadowToast.getLatestToast());
+        assertFalse(line(FollowedReels.SECTIONS_ROUTE).contains(FollowedReels.SHOWING_ALL));
+
+        for (int i = 0; i < FollowedReels.EMPTIED_PAGES_LIMIT; i++) {
+            clock[0] += 40;
+            viewerPage(viewer, notFollowedSection());
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("Filters ran out of reels, so these aren't filtered.", ShadowToast.getTextOfLatestToast());
+        assertTrue(line(FollowedReels.SECTIONS_ROUTE).contains(FollowedReels.SHOWING_ALL + " 1"));
     }
 
     /** A page that keeps a followed reel ends the run, so a viewer that finds some keeps filtering. */
@@ -311,6 +394,43 @@ public class FollowedReelsTest {
         List<Object> next = page(wrapped, FollowedReelsForTests.reel(FollowStatus.CAN_SUBSCRIBE));
         assertEquals(Collections.singletonList(wrapped), new ArrayList<>(FollowedReelsForTests.followedOnly(next)));
         assertTrue(FollowedReels.isOpenedReel(wrapped, FollowedReelsForTests.MODEL));
+    }
+
+    /**
+     * The video tapped in the feed comes in the viewer's launch list, which keeps that item. When
+     * another page took the opening first, or no opening was heard at all, the reel wasn't known by its
+     * model, so Facebook handing it on again in a new item lost it: another video, or a black screen
+     * with Open feed videos on their own (#565). The launch list's reel is known by its model too now,
+     * and the reels after it are still filtered.
+     */
+    @Test
+    public void theLaunchListsReelSurvivesRewrappingWithoutTheOpening() {
+        Settings.FOLLOWED_REELS_ONLY.save(true);
+        FeedVideoAlone.feedVideoTapped();
+        // Another viewer's page comes first and takes the opening.
+        Item early = FollowedReelsForTests.reel(FollowStatus.CAN_SUBSCRIBE);
+        Item afterEarly = FollowedReelsForTests.reel(FollowStatus.CAN_SUBSCRIBE);
+        assertEquals(Collections.singletonList(early), new ArrayList<>(FollowedReelsForTests.followedOnly(page(early, afterEarly))));
+
+        Model tapped = new Model(FollowStatus.CAN_SUBSCRIBE);
+        List<Object> launch = Collections.singletonList(new Item(tapped));
+        FollowedReels.injectedVideo(launch);
+        assertEquals(launch, new ArrayList<>(FollowedReelsForTests.followedOnly(launch)));
+        Item wrapped = new Item(new Holder(tapped));
+        Item next = FollowedReelsForTests.reel(FollowStatus.CAN_SUBSCRIBE);
+        assertEquals("the tapped reel came off when Facebook handed it on again", Collections.singletonList(wrapped),
+                new ArrayList<>(FollowedReelsForTests.followedOnly(page(wrapped, next))));
+
+        // With no opening heard at all, as on a route neither hook sees.
+        FollowedReels.forgetViewers();
+        Model linked = new Model(FollowStatus.CAN_SUBSCRIBE);
+        List<Object> alone = Collections.singletonList(new Item(linked));
+        FollowedReels.injectedVideo(alone);
+        assertEquals(alone, new ArrayList<>(FollowedReelsForTests.followedOnly(alone)));
+        Item again = new Item(new Holder(linked));
+        assertEquals(Collections.singletonList(again),
+                new ArrayList<>(FollowedReelsForTests.followedOnly(page(again, FollowedReelsForTests.reel(FollowStatus.CAN_SUBSCRIBE)))));
+        assertTrue(FollowedReels.isOpenedReel(again, FollowedReelsForTests.MODEL));
     }
 
     /**

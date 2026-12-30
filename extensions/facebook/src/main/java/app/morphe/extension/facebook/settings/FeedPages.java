@@ -7,7 +7,9 @@
 package app.morphe.extension.facebook.settings;
 
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.breakAfterRow;
+import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.breakDailyRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.breakLengthRow;
+import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.breakNightRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.breakReelsRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.category;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.commentOrderRow;
@@ -47,12 +49,14 @@ import app.morphe.extension.facebook.comments.CommentSheetOptions;
 import app.morphe.extension.facebook.feed.FeedTypeNames;
 import app.morphe.extension.facebook.feed.HiddenTally;
 import app.morphe.extension.facebook.feed.PostDates;
+import app.morphe.extension.facebook.feed.ReactionsLeftOut;
 import app.morphe.extension.facebook.feed.SeenPosts;
 import app.morphe.extension.facebook.feed.TranslateLanguages;
 import app.morphe.extension.facebook.misc.BreakTimer;
 import app.morphe.extension.facebook.misc.PostMenuItems;
 import app.morphe.extension.facebook.navigation.MarketplaceOnly;
 import app.morphe.extension.facebook.profile.LocalProfileCounts;
+import app.morphe.extension.facebook.profile.OldPostsCleanup;
 import app.morphe.extension.facebook.settings.SettingsRows.Row;
 import app.morphe.extension.facebook.stories.StoryPriorities;
 import app.morphe.extension.shared.L10n;
@@ -119,6 +123,28 @@ final class FeedPages {
                 L10n.t("Adds a 5 more minutes button to the break screen. It works once per break, and the break "
                         + "then comes back at full length."))
                 .needs(Settings.TAKE_BREAKS));
+        Preference fade = toggle(context, Settings.BREAK_FADE,
+                L10n.t("Over the last 5 minutes before a break, Home, Feeds, Video and Reels turn gray a step at a time "
+                        + "and scrolling slows, so the break doesn't come all at once. The break still comes on time."))
+                .needs(Settings.TAKE_BREAKS);
+        fade.setOnPreferenceChangeListener((preference, value) -> {
+            // The screen under the settings stays resumed, so the fade goes at once when this goes off.
+            BreakTimer.switched();
+            return true;
+        });
+        opening.addPreference(fade);
+        // A day's total and night hours put up the same cover, each with its lists after its switch,
+        // greyed out by the shared page while either switch above them is off.
+        opening.addPreference(toggle(context, Settings.BREAK_DAILY,
+                L10n.t("Once you've browsed Home, Feeds, Video and Reels for the time you pick in a day, they're covered "
+                        + "until midnight. The day's count stays on this phone, even when Facebook or the phone restarts."))
+                .needs(Settings.TAKE_BREAKS));
+        opening.addPreference(breakDailyRow(context));
+        opening.addPreference(toggle(context, Settings.BREAK_NIGHT,
+                L10n.t("Home, Feeds, Video and Reels are covered between the two hours you pick, by your phone's clock."))
+                .needs(Settings.TAKE_BREAKS));
+        opening.addPreference(breakNightRow(context, true));
+        opening.addPreference(breakNightRow(context, false));
         if (build.contains(PatchFamily.RESUME_LONG_VIDEOS)) {
             // Reels are counted from that family's player hook.
             opening.addPreference(toggle(context, Settings.BREAK_AFTER_REELS,
@@ -224,7 +250,9 @@ final class FeedPages {
                     || build.contains(PatchFamily.AI_DETECTED_POSTS) || build.contains(PatchFamily.POST_WORDS)
                     || build.contains(PatchFamily.SEEN_POSTS)) {
                 // Read as the page is built, so leaving settings and coming back shows the count now.
-                feed.addPreference(info(context, L10n.t("Hidden since Facebook started"), HiddenTally.summary()));
+                // With nothing to list, its one line says so with no heading over it.
+                feed.addPreference(info(context, HiddenTally.anything() ? L10n.t("Hidden since Facebook started") : null,
+                        HiddenTally.summary()));
             }
             subheading(feed, L10n.t("Ads and suggestions"));
             if (build.contains(PatchFamily.SPONSORED_POSTS)) {
@@ -335,8 +363,9 @@ final class FeedPages {
                         L10n.t("Hides the strip on some posts, like \"Are you interested in this post?\" or who recently commented, "
                                 + "plus follow and chat suggestions there. The post stays.")));
                 feed.addPreference(toggle(context, Settings.HIDE_POST_FOLLOW_LINK,
-                        L10n.t("Hides the \"Follow\" link next to the name on posts from Pages and people you don't follow. "
-                                + "Tapping the name still opens the profile. A change shows on the posts drawn after it.")));
+                        L10n.t("Hides the \"Follow\" link next to the name on posts and comments from Pages and people you "
+                                + "don't follow. Tapping the name still opens the profile. A change shows on the posts and "
+                                + "comments drawn after it.")));
                 feed.addPreference(toggle(context, Settings.HIDE_POST_SUBSCRIBE_LINK,
                         L10n.t("Hides the \"Subscribe\" link next to a creator's name on posts and videos. "
                                 + "Tapping the name still opens the profile. A change shows on the posts drawn after it.")));
@@ -350,14 +379,32 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.HIDE_POST_COUNTS,
                         L10n.t("Takes the numbers off the Like, Comment and Share buttons under posts, so each shows "
                                 + "just its word. The buttons stay where they are. A change shows on the posts drawn after it.")));
+                // Asked as each button's count is written, so a change shows on the next posts drawn (#721).
+                feed.addPreference(toggle(context, Settings.SHORT_POST_COUNTS,
+                        L10n.t("Writes big numbers on the Like, Comment and Share buttons under posts short: 43.8K "
+                                + "for 43,878 and 1.2M for 1,234,567. Hide counts on posts overrules it. A change shows "
+                                + "on the posts drawn after it.")));
+                feed.addPreference(toggle(context, Settings.SHORT_POST_COUNTS_WHOLE,
+                        L10n.t("With Short counts on posts on, leaves out the decimal: 43K for 43,878. A change shows "
+                                + "on the posts drawn after it."))
+                        .needs(Settings.SHORT_POST_COUNTS));
                 feed.addPreference(toggle(context, Settings.SHOW_POST_COMMENT_BUTTON,
                         L10n.t("Keeps the Comment button on posts whose author turned comments off or limited who can "
                                 + "comment, so you can still read the ones already there. A change shows on the posts "
                                 + "drawn after it.")));
                 feed.addPreference(toggle(context, Settings.HIDE_POST_REACTIONS,
                         L10n.t("Hides the stacked reaction icons and the reactions count under posts. The space stays, "
-                                + "so a tap where they were still opens the list of reactions. To take the number off the Like "
-                                + "button too, turn on Hide counts on posts.")));
+                                + "so a tap where they were still opens the list of reactions. Posts in search results lose "
+                                + "their reaction count too. To take the number off the Like button too, turn on Hide counts "
+                                + "on posts.") + " "
+                                + L10n.t("Full-screen videos and reels lose the count under their Like icon too.")));
+                feed.addPreference(toggle(context, Settings.KEEP_REACTION_COUNT,
+                        L10n.t("With Hide the reaction preview on posts on, the number of reactions stays beside the "
+                                + "Like button, on it and under the post. Only the reaction icons and names are hidden. "
+                                + "A change shows on the posts drawn after it."))
+                        .needs(Settings.HIDE_POST_REACTIONS));
+                feed.addPreference(leftOutReactionsRow(page, context));
+                feed.addPreference(HushfacebookPreferenceFragment.reactionFaceSizeRow(context));
                 feed.addPreference(toggle(context, Settings.REACTIONS_ON_LIKE_BUTTON,
                         L10n.t("Moves a post's reaction faces from the end of its button row onto the Like button, "
                                 + "right before the count. The Like button likes and reacts as before. A video showing "
@@ -394,6 +441,10 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.POST_SAVE_BUTTON,
                         L10n.t("Adds Facebook's own Save button next to Like, Comment and Share under posts. A saved post "
                                 + "shows its bookmark filled in.")));
+                feed.addPreference(toggle(context, Settings.POST_SAVE_COUNT,
+                        L10n.t("Shows how many saved a post on its Save button, as Like, Comment and Share show their "
+                                + "counts, when Facebook sends the number. Hide counts on posts and Short counts on posts "
+                                + "apply to it too. A change shows on the posts drawn after it.")));
                 if (build.contains(PatchFamily.VIDEO_DOWNLOAD) || build.contains(PatchFamily.PHOTO_DOWNLOAD)) {
                     feed.addPreference(toggle(context, Settings.POST_DOWNLOAD_BUTTON,
                             L10n.t("Adds a Download button under posts with a video or photos. It saves the video, the "
@@ -415,6 +466,9 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.IGNORE_POST_ROW_TAPS,
                         L10n.t("A tap on the empty part of the row under a post, between the buttons and the reaction "
                                 + "icons, does nothing instead of opening the comments or who reacted. The buttons work as before.")));
+                feed.addPreference(toggle(context, Settings.POST_BUTTON_ICONS,
+                        L10n.t("When the buttons under a post have no room for their icons and words together, they keep "
+                                + "their icons instead of their words. A change shows on the posts drawn after it.")));
             }
             if (build.contains(PatchFamily.ASK_BEFORE_LIKE)) {
                 // Read on each tap, so a change shows on the next one.
@@ -544,11 +598,13 @@ final class FeedPages {
                         L10n.t("Takes the Message button off the top of profiles and Pages, Send a message included. "
                                 + "Applies the next time you open a profile.")));
                 feed.addPreference(toggle(context, Settings.HIDE_PROFILE_ADD_FRIEND,
-                        L10n.t("Takes Add friend off the top of profiles of people you can send a request to. Friends, "
-                                + "Requested and Respond stay. Applies the next time you open a profile.")));
+                        L10n.t("Takes Add friend off the top of profiles of people you can send a request to, and off "
+                                + "those people in search results. Friends, Requested and Respond stay. Applies the next "
+                                + "time you open a profile or search.")));
                 feed.addPreference(toggle(context, Settings.HIDE_PROFILE_FOLLOW,
-                        L10n.t("Takes the Follow button off the top of profiles and Pages, Following included. A Page's "
-                                + "Like stays. Applies the next time you open a profile.")));
+                        L10n.t("Takes the Follow button off the top of profiles and Pages and off people in search "
+                                + "results, Following included. A Page's Like stays. Applies the next time you open a "
+                                + "profile or search.")));
                 feed.addPreference(toggle(context, Settings.HIDE_PROFILE_MENU_VERIFIED,
                         L10n.t("Takes Show your profile is verified, Meta Verified's offer, out of the menu behind the "
                                 + "three dots on your own profile.")));
@@ -585,6 +641,22 @@ final class FeedPages {
                                 + "pick some and delete them. Nothing is deleted until you tap Delete under the list.")));
                 feed.addPreference(HushfacebookPreferenceFragment.deletesADayRow(context));
                 feed.addPreference(DeleteOwnPostsScreen.row(page, context));
+                // Off by default. The first turn-on says what happens; off ends a run and forgets the list.
+                SwitchPreference schedule = toggle(context, Settings.DELETE_OLD_POSTS,
+                        L10n.t("Once a day when Facebook opens, deletes your posts and shares older than the days below, "
+                                + "from the ones your own profile showed while this was on. It keeps the list's pace and "
+                                + "daily limit. Comments stay, since Facebook asks about each one. Turn this off to stop."))
+                        .needs(Settings.DELETE_OWN_POSTS);
+                Preference olderThan = HushfacebookPreferenceFragment.olderThanRow(context);
+                olderThan.setEnabled(Settings.DELETE_OWN_POSTS.savedValue() && Settings.DELETE_OLD_POSTS.savedValue());
+                schedule.setOnPreferenceChangeListener((preference, value) -> {
+                    boolean now = Boolean.TRUE.equals(value);
+                    olderThan.setEnabled(now && Settings.DELETE_OWN_POSTS.savedValue());
+                    OldPostsCleanup.switched(now);
+                    return true;
+                });
+                feed.addPreference(schedule);
+                feed.addPreference(olderThan);
             }
             if (build.contains(PatchFamily.RETURN_REFRESH)) {
                 feed.addPreference(toggle(context, Settings.BLOCK_RETURN_REFRESH,
@@ -605,7 +677,7 @@ final class FeedPages {
             }
             subheading(feed, L10n.t("Content filters"));
             if (build.contains(PatchFamily.SEEN_POSTS)) {
-                seenPosts(feed, context);
+                seenPosts(feed, context, build.contains(PatchFamily.REEL_DECLUTTER));
             }
             if (build.contains(PatchFamily.AI_DETECTED_POSTS)) {
                 feed.addPreference(toggle(context, Settings.HIDE_AI_DETECTED_POSTS,
@@ -767,6 +839,59 @@ final class FeedPages {
     }
 
     /** The row's key, for the settings search. The setting it writes is a list of codes. */
+    static final String LEFT_OUT_REACTIONS_ROW = "action_preview_left_out_reactions";
+
+    /** The reactions left out of the reaction previews, picked from a list of checkboxes (#721). */
+    static Preference leftOutReactionsRow(HushfacebookPreferenceFragment page, Context context) {
+        Row row = new Row(context);
+        row.setKey(LEFT_OUT_REACTIONS_ROW);
+        row.setTitle(L10n.t("Reactions to leave out of previews"));
+        row.setPersistent(false);
+        row.setSummary(leftOutReactionsSummary(Settings.PREVIEW_LEFT_OUT_REACTIONS.get()));
+        row.setOnPreferenceClickListener(p -> {
+            showLeftOutReactions(page, context, row);
+            return true;
+        });
+        return row;
+    }
+
+    /** The row's summary: the reactions [stored] leaves out, by their names, or none. */
+    static String leftOutReactionsSummary(String stored) {
+        List<String> codes = ReactionsLeftOut.codes(stored);
+        if (codes.isEmpty()) return L10n.t("None picked. Every reaction shows in the previews.");
+        List<String> names = new ArrayList<>();
+        for (String code : codes) names.add(ReactionsLeftOut.label(code));
+        return L10n.f("Left out: %s", L10n.join(names));
+    }
+
+    /** The list: every reaction, ticked when it's left out. Save keeps the ticks. */
+    private static void showLeftOutReactions(HushfacebookPreferenceFragment page, Context context, Preference row) {
+        List<String> codes = ReactionsLeftOut.choices();
+        List<String> picked = ReactionsLeftOut.codes(Settings.PREVIEW_LEFT_OUT_REACTIONS.get());
+        CharSequence[] names = new CharSequence[codes.size()];
+        boolean[] ticked = new boolean[codes.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = ReactionsLeftOut.label(codes.get(i));
+            ticked[i] = picked.contains(codes.get(i));
+        }
+        AlertDialog list = page.show(new AlertDialog.Builder(context)
+                .setTitle(L10n.t("Reactions to leave out of previews"))
+                .setMultiChoiceItems(names, ticked, (shown, which, isTicked) -> ticked[which] = isTicked)
+                .setPositiveButton(L10n.t("Save"), null)
+                .setNegativeButton(L10n.t("Cancel"), null));
+        if (list == null) return;
+        list.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(button -> {
+            List<String> left = new ArrayList<>();
+            for (int i = 0; i < ticked.length; i++) {
+                if (ticked[i]) left.add(codes.get(i));
+            }
+            Settings.PREVIEW_LEFT_OUT_REACTIONS.save(TextUtils.join(",", left));
+            row.setSummary(leftOutReactionsSummary(Settings.PREVIEW_LEFT_OUT_REACTIONS.get()));
+            list.dismiss();
+        });
+    }
+
+    /** The row's key, for the settings search. The setting it writes is a list of codes. */
     static final String LEAVE_ALONE_ROW = "action_translate_leave_alone";
 
     /** Feed types to hide: units hidden by the type name Debug logging records, picked from a list. */
@@ -923,9 +1048,10 @@ final class FeedPages {
      * stay hidden and a row that forgets them. The two under the switch are greyed out while it's
      * off, Forget seen posts never is, and turning the switch off forgets the list.
      */
-    private static void seenPosts(PreferenceCategory feed, Context context) {
+    /** [reels]: the build has Clean up Reels, whose Reels pages can drop the reels you played (#783). */
+    private static void seenPosts(PreferenceCategory feed, Context context, boolean reels) {
         SwitchPreference seen = toggle(context, Settings.HIDE_SEEN_POSTS,
-                L10n.t("Posts you've scrolled past stay out of the feed when it loads again. The list stays on this phone. "
+                L10n.t("Posts you've scrolled past or reacted to stay out of the feed when it loads again. The list stays on this phone. "
                         + "Turning this off empties it."));
         // #186: a post only flicked past isn't lost for good. It shows once more, and the next
         // scroll past it hides it.
@@ -933,6 +1059,15 @@ final class FeedPages {
                 L10n.t("A post you scrolled past shows up one more time, and scrolling past it again hides it. "
                         + "Fewer posts go missing after a quick scroll."))
                 .needs(Settings.HIDE_SEEN_POSTS);
+        SwitchPreference inReels = !reels ? null : toggle(context, Settings.SEEN_POSTS_IN_REELS,
+                L10n.t("Reels you've played for a few seconds stay out of the reels that load next, on the Reels tab "
+                        + "and after one you open from Home. The reel you opened and the one playing are kept."))
+                .needs(Settings.HIDE_SEEN_POSTS);
+        // Greyed out by the shared page while Hide reels you've already watched is off.
+        SwitchPreference swiped = !reels ? null : toggle(context, Settings.SEEN_POSTS_SWIPED_REELS,
+                L10n.t("A reel that plays on your screen for about a second counts as watched too, so one you swipe "
+                        + "past after a look stays out as well."))
+                .needs(Settings.HIDE_SEEN_POSTS, Settings.SEEN_POSTS_IN_REELS);
         Preference keep = seenKeepRow(context);
         Row forget = new Row(context);
         forget.setTitle(L10n.t("Forget seen posts"));
@@ -947,10 +1082,16 @@ final class FeedPages {
         // The keep time follows the switch and is greyed out until it's on. Forget seen posts
         // works either way, so a list is never out of reach.
         onceMore.setEnabled(Settings.HIDE_SEEN_POSTS.savedValue());
+        if (inReels != null) inReels.setEnabled(Settings.HIDE_SEEN_POSTS.savedValue());
+        if (swiped != null) {
+            swiped.setEnabled(Settings.HIDE_SEEN_POSTS.savedValue() && Settings.SEEN_POSTS_IN_REELS.savedValue());
+        }
         keep.setEnabled(Settings.HIDE_SEEN_POSTS.savedValue());
         seen.setOnPreferenceChangeListener((preference, value) -> {
             boolean now = Boolean.TRUE.equals(value);
             onceMore.setEnabled(now);
+            if (inReels != null) inReels.setEnabled(now);
+            if (swiped != null) swiped.setEnabled(now && Settings.SEEN_POSTS_IN_REELS.savedValue());
             keep.setEnabled(now);
             // Off forgets the list. The file goes on a background thread.
             if (!now) SeenPosts.clear();
@@ -958,6 +1099,8 @@ final class FeedPages {
         });
         feed.addPreference(seen);
         feed.addPreference(onceMore);
+        if (inReels != null) feed.addPreference(inReels);
+        if (swiped != null) feed.addPreference(swiped);
         feed.addPreference(keep);
         feed.addPreference(forget);
     }
@@ -1066,7 +1209,8 @@ final class FeedPages {
                                 + "Facebook next loads the tray.")));
                 stories.addPreference(storyPrioritiesRow(page, context));
                 stories.addPreference(toggle(context, Settings.KEEP_STORY_ORDER,
-                        L10n.t("New stories go to the end until you pull to refresh Home or restart Facebook. Your story priorities still apply.")));
+                        L10n.t("New stories go to the end until you pull to refresh Home or restart Facebook, and the row "
+                                + "stays where you left it. Your story priorities still apply.")));
                 // Facebook goes back to the row's start on its own when a story closes (#764).
                 stories.addPreference(toggle(context, Settings.KEEP_STORIES_PLACE,
                         L10n.t("The stories row on Home stays where you left it when you close a story. Tapping Home or "
@@ -1125,6 +1269,11 @@ final class FeedPages {
                 stories.addPreference(toggle(context, Settings.UPLOAD_STORIES_IN_HD,
                         L10n.t("Videos you post to your Story ask Facebook for its high upload quality instead of "
                                 + "standard. Applies to the next Story you post.")));
+                // Read as each Story photo is saved for its upload, so a change applies to the next one (#659).
+                stories.addPreference(toggle(context, Settings.UPLOAD_STORY_PHOTOS_IN_HD,
+                        L10n.t("Photos you post to your Story are saved at full JPEG quality, 100 instead of "
+                                + "Facebook's 90, before they go up. Facebook still compresses them again on its "
+                                + "servers. Applies to the next Story you post.")));
             }
             if (build.contains(PatchFamily.PHOTO_UPLOAD_HD)) {
                 // Read as each photo's upload is set up, so a change applies to the next one you post.
@@ -1266,6 +1415,12 @@ final class FeedPages {
                                 + "as before. With Fill the screen with reels on, this zoom takes over the pinch that shows "
                                 + "a reel whole."))
                         .needs(Settings.PINCH_TO_ZOOM));
+                // Asked as each zoom on a reel starts (#721).
+                stories.addPreference(toggle(context, Settings.PINCH_TO_ZOOM_KEEP_REELS,
+                        L10n.t("With Pinch to zoom reels on, a reel stays zoomed when you let go and keeps playing. "
+                                + "Drag with one finger or pinch again. Tap or press Back when you're done, then swipe "
+                                + "to the next reel."))
+                        .needs(Settings.PINCH_TO_ZOOM_REELS));
             }
         }
     }
@@ -1413,6 +1568,8 @@ final class FeedPages {
                     L10n.t("The thumbs-down on a comment becomes Block. One tap opens Facebook's own block screen for that person.")));
             comments.addPreference(toggle(context, Settings.REACTOR_BLOCK_BUTTON,
                     L10n.t("In the list of people who reacted to a post, the button on each row, like Add friend or Message, becomes Block. One tap opens Facebook's own block screen.")));
+            comments.addPreference(toggle(context, Settings.HOLD_REACTOR_PICTURE,
+                    L10n.t("In the list of people who reacted to a post, hold a person's picture to see it big. A tap or Back closes it, and a plain tap still opens their profile. The list loads bigger pictures while this is on.")));
             comments.addPreference(toggle(context, Settings.POST_MENU_BLOCK,
                     L10n.t("A post's menu gets Block and the name of the person who posted it. One tap opens Facebook's own block screen for that person.")));
             comments.addPreference(toggle(context, Settings.HIDE_RELATED_GROUPS_UNDER_COMMENTS,

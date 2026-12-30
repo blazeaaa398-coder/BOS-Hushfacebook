@@ -278,6 +278,28 @@ public class ReelFitPinchTest {
         assertEquals(MotionEvent.ACTION_MOVE, pinch(0.6f));
     }
 
+    /** #776: the play and skip buttons of a paused reel share the host of the layer that takes its taps. */
+    @Test
+    public void aPausedReelsPlayButtonAndTapsStay() {
+        reelWithDetails();
+        page.removeView(taps);
+        FrameLayout controls = new FrameLayout(activity);
+        controls.addView(taps);
+        page.addView(controls, 0);
+        layOut();
+        hideDetails.save(true);
+        assertEquals(MotionEvent.ACTION_CANCEL, pinch(1.6f));
+        assertFalse(details.isShown());
+        View play = new View(activity);
+        play.setClickable(true);
+        controls.addView(play, 180, 180);
+        layOut();
+        page.getViewTreeObserver().dispatchOnPreDraw();
+        assertTrue(play.isShown());
+        assertTrue(taps.isShown());
+        assertFalse(details.isShown());
+    }
+
     @Test
     public void zoomAndFillKeepThePinchEvenWithHideDetailsOn() {
         reelWithDetails();
@@ -296,6 +318,38 @@ public class ReelFitPinchTest {
         settle();
         assertEquals(1f, video.getScaleX(), 0.001f);
         assertTrue(details.isShown());
+    }
+
+    /**
+     * #721: with Pinch to zoom reels on, a spread zooms the reel, so closing two fingers on a reel at its
+     * own size hides its buttons and caption, and closing them again brings both back.
+     */
+    @Test
+    public void withPinchToZoomReelsPinchingTogetherHidesTheButtonsAndAgainBringsThemBack() {
+        reelWithDetails();
+        hideDetails.save(true);
+        PinchZoomForTests.inBuild(true);
+        Settings.PINCH_TO_ZOOM.save(true);
+        Settings.PINCH_TO_ZOOM_REELS.save(true);
+        try {
+            assertTrue("the zoom didn't take the pinch", PinchZoomForTests.pinchReel(activity, video, reel, 0.6f));
+            for (int i = 0; i < details.getChildCount(); i++) {
+                assertFalse("a pinch together left the details", details.getChildAt(i).isShown());
+            }
+            assertTrue(taps.isShown());
+            assertTrue(video.isShown());
+            page.getViewTreeObserver().dispatchOnPreDraw();
+            assertFalse("the details came back on the next frame", details.getChildAt(0).isShown());
+
+            assertTrue(PinchZoomForTests.pinchReel(activity, video, reel, 0.6f));
+            assertTrue("a second pinch together didn't bring the details back", details.isShown());
+            for (int i = 0; i < details.getChildCount(); i++) assertTrue(details.getChildAt(i).isShown());
+
+            assertTrue(PinchZoomForTests.pinchReel(activity, video, reel, 1.6f));
+            assertTrue("a spread that zoomed hid the details", details.getChildAt(0).isShown());
+        } finally {
+            app.morphe.extension.facebook.media.PinchZoomForTests.reset();
+        }
     }
 
     @Test

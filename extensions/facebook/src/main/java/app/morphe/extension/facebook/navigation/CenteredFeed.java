@@ -57,6 +57,10 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * <p>The column is two thirds of the window, never narrower than {@link #COLUMN_DP} or wider than
  * {@link #MAX_COLUMN_DP} ({@link #columnDp}), so a window up to 900 dp wide keeps the 600 dp column
  * and a big tablet's feed doesn't sit in a narrow strip with most of the screen blank beside it.
+ * Feed column width picks it as a percent of the window instead, never under {@link #MIN_PICKED_DP}
+ * dp, and a window no wider than {@link #COLUMN_DP} keeps its whole width whatever's picked
+ * (discussion #752). Facebook works a feed photo's box out from the window's width, so the width
+ * it fills is the column's ({@link #photoWidth}) and a photo is sized for the column it shows in.
  * Story tiles Facebook sizes from the window's width are sized for a 600 dp screen instead
  * ({@link #tileInColumn}), so they keep one size whichever way the tablet is held. The Home feed's
  * Reels shelf makes its cards from a phone's width ({@link #shelfWidth}), so a tablet's cards are a
@@ -72,9 +76,16 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * Facebook's own side padding stays when it's wider than the column's. Facebook setting its padding
  * again is followed, and a frame it keeps setting it on is left as Facebook has it for a while, so
  * the two never fight over its layout. The lists are looked through as each screen lays itself out,
- * resumes and gets its focus back, so a change shows when the settings close. Off or paused,
- * each frame gets Facebook's padding back. Any failure gives the padding back and stops the checks
- * of that screen.
+ * resumes and gets its focus back, so a change shows when the settings close. A list found with no
+ * rows yet, or none stacked down it, is asked again before each frame is drawn
+ * ({@link Columns#onPreDraw}): Facebook's lists add their rows by laying themselves out, which
+ * lays nothing else out, so the screen's layout never comes again. A profile opened once the
+ * screen had settled, after a tablet turned and back, kept the whole width that way, or was
+ * narrowed only when something else laid the screen out, after Facebook had sized its rows for
+ * the whole width, and they ran past the column (#531). Facebook can put a whole list in the same
+ * way, so a frame drawn a moment after the last check looks through the screen again too, and a
+ * screen that stands still draws nothing and costs nothing. Off or paused, each frame gets Facebook's
+ * padding back. Any failure gives the padding back and stops the checks of that screen.
  */
 public final class CenteredFeed {
     /** Facebook's main screen, a manifest component, the one screen with the feed and the tab bar. */
@@ -85,7 +96,7 @@ public final class CenteredFeed {
      */
     static final String PAGE_SCREEN = StartTabRoute.PAGE_SCREEN;
     /** The column's narrowest width, in dp: a small tablet's, and about what Facebook's web feed keeps to. */
-    static final int COLUMN_DP = 600;
+    public static final int COLUMN_DP = 600;
     /**
      * The column's widest, in dp: what Arnab11 picked for a Xiaomi Pad 8 held on its side (#680),
      * reached on a window 1380 dp wide.
@@ -101,6 +112,11 @@ public final class CenteredFeed {
     static final int MAX_PUT_BACKS = 3;
     /** How long a list left as Facebook has it waits before it's centered again. */
     static final long LEFT_ALONE_MS = 10_000;
+    /**
+     * How long after the last check a frame being drawn checks the screen again, for a list Facebook
+     * put in without laying the screen out (#531). Nothing is drawn on a screen that stands still.
+     */
+    static final long RECHECK_MS = 200;
 
     /** Counted each time a list's padding is set to center it. */
     static final String CENTERED = "List centered on a big screen";
@@ -115,7 +131,21 @@ public final class CenteredFeed {
 
     private static final String FAMILY = FamilyNames.BOTTOM_TAB_BAR;
 
+    /** Counted each time a feed photo's box is worked out from the column's width, not the window's. */
+    static final String PHOTO_IN_COLUMN = "Feed photo sized for the column";
+    /** Counted each time a tall feed photo's box is kept to the window's height. */
+    static final String PHOTO_KEPT_TO_WINDOW = "Tall feed photo kept to the window's height";
+    /** Feed column width's narrowest pick, in percent of the window (discussion #752). */
+    public static final int MIN_PICKED_PERCENT = 40;
+    /** Feed column width's widest pick: the whole window, so nothing's centered. */
+    public static final int MAX_PICKED_PERCENT = 100;
+    /** The narrowest a picked column gets, in dp: about a small phone's width. */
+    static final int MIN_PICKED_DP = 360;
+
     private static boolean watching;
+
+    /** Whether the screen in front is one whose lists are centered: the main screen or the page screen. */
+    private static volatile boolean frontWatched;
 
     /** Each main or page screen's window and its columns. */
     static final Map<View, Columns> WINDOWS = new WeakHashMap<>();
@@ -157,6 +187,63 @@ public final class CenteredFeed {
         int windowDp = Math.round(metrics.widthPixels / metrics.density);
         if (windowDp <= COLUMN_DP) return width;
         return Math.max(1, Math.round(width * (float) COLUMN_DP / windowDp));
+    }
+
+    /**
+     * Injection point, first thing in Facebook's feed photo box sizer: [width], the width Facebook
+     * fills with a post's photo, the window's less the post's insets, made the column's while lists
+     * are centered on a tablet or an unfolded phone (#531). Worked out from the whole window, the
+     * photo came out wider than the column and taller than it needed, and the column cut its sides
+     * off. What the window is wider than the column comes off [width], so the insets stay off.
+     * [width] as it is with the switch off, paused, without the tab bar patch in the build, on a
+     * screen whose lists aren't centered, or in a window no wider than the column. Never throws.
+     */
+    public static int photoWidth(int width) {
+        if (width <= 1 || !watching || !frontWatched || !on()) return width;
+        try {
+            Context context = Utils.getContext();
+            if (context == null) return width;
+            DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+            int window = metrics.widthPixels;
+            int column = Math.round(columnDp(Math.round(window / metrics.density)) * metrics.density);
+            if (column >= window || width <= window - column) return width;
+            HookStatus.counted(FAMILY, PHOTO_IN_COLUMN);
+            return width - (window - column);
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "feed photo width", failure);
+            return width;
+        }
+    }
+
+    /**
+     * Injection point, in Facebook's feed photo box sizer right after {@link #photoWidth}: [aspect],
+     * the narrowest a photo's box gets (its width over its height, 2/3 on 591), raised so a tall
+     * photo's box is no taller than the window, for a sizer filling [width] in a centered column
+     * with the tablet on its side (#531). A 920 dp column made a 2:3 photo 1380 dp tall in an
+     * 800 dp window. The box keeps the column's width, and Facebook fits the photo to it as it does a
+     * photo taller than 2:3 on a phone. [photoWidth] and [photoHeight] are the photo's own: Facebook
+     * reads [aspect] only for a photo at least as tall as it's wide, so a wider one keeps it and isn't
+     * counted. [aspect] as it is held upright, whenever {@link #photoWidth} keeps the window's width,
+     * and when it already keeps the box to the window. Never throws.
+     */
+    public static float photoAspect(float aspect, int width, int photoWidth, int photoHeight) {
+        if (width <= 1 || photoWidth > photoHeight || !watching || !frontWatched || !on()) return aspect;
+        try {
+            Context context = Utils.getContext();
+            if (context == null) return aspect;
+            DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+            int window = metrics.widthPixels;
+            if (window <= metrics.heightPixels) return aspect;
+            int column = Math.round(columnDp(Math.round(window / metrics.density)) * metrics.density);
+            if (column >= window) return aspect;
+            float least = (float) width / metrics.heightPixels;
+            if (!(least > aspect)) return aspect;
+            HookStatus.counted(FAMILY, PHOTO_KEPT_TO_WINDOW);
+            return least;
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "feed photo height", failure);
+            return aspect;
+        }
     }
 
     /**
@@ -214,6 +301,7 @@ public final class CenteredFeed {
                 ViewTreeObserver observer = window.getViewTreeObserver();
                 observer.addOnGlobalLayoutListener(columns);
                 observer.addOnWindowFocusChangeListener(columns);
+                observer.addOnPreDrawListener(columns);
             }
             return columns;
         }
@@ -286,6 +374,17 @@ public final class CenteredFeed {
         return true;
     }
 
+    /**
+     * Whether [list], which doesn't run down yet, could once its rows come: it scrolls no way so far
+     * and isn't the Reels list. A list that scrolls has its rows, so a row tray or a pager stays as
+     * it is and isn't asked again before every frame.
+     */
+    static boolean mayGetRows(View list) {
+        if (TabBarScrollAway.isReelsList(list)) return false;
+        return !list.canScrollVertically(1) && !list.canScrollVertically(-1)
+                && !list.canScrollHorizontally(1) && !list.canScrollHorizontally(-1);
+    }
+
     /** Whether [outer] is [view] or holds it somewhere below. */
     static boolean holds(View outer, View view) {
         for (Object at = view; at instanceof View; at = ((View) at).getParent()) {
@@ -344,7 +443,27 @@ public final class CenteredFeed {
      * of the screen each instead of growing to most of it (#680).
      */
     static int columnDp(int windowDp) {
-        return Math.max(COLUMN_DP, Math.min(MAX_COLUMN_DP, windowDp * 2 / 3));
+        return columnDp(windowDp, Utils.settingsReady() ? pickedPercent(Settings.CENTER_FEED_WIDTH.get()) : -1);
+    }
+
+    /**
+     * The column's width in dp for a window [windowDp] wide with Feed column width at [picked]
+     * percent, or -1 for blank: two thirds then, as {@link #columnDp(int)} has it. A picked width is
+     * never under {@link #MIN_PICKED_DP}, and a window no wider than {@link #COLUMN_DP}, a phone's,
+     * keeps its whole width, so a phone held upright never gets a column (discussion #752).
+     */
+    static int columnDp(int windowDp, int picked) {
+        if (picked < 0) return Math.max(COLUMN_DP, Math.min(MAX_COLUMN_DP, windowDp * 2 / 3));
+        if (windowDp <= COLUMN_DP) return windowDp;
+        return Math.max(MIN_PICKED_DP, windowDp * picked / 100);
+    }
+
+    /**
+     * The Feed column width typed in [saved], held to {@link #MIN_PICKED_PERCENT} to
+     * {@link #MAX_PICKED_PERCENT}, or -1 when it's blank or not a number: the two thirds rule.
+     */
+    public static int pickedPercent(@Nullable String saved) {
+        return TranslucentBars.percent(saved, MIN_PICKED_PERCENT, MAX_PICKED_PERCENT, -1);
     }
 
     /** The lists in [view] and below it, to [depth] down, not looking inside a list. */
@@ -366,12 +485,16 @@ public final class CenteredFeed {
         return MAIN_SCREEN.equals(name) || PAGE_SCREEN.equals(name);
     }
 
-    /** Gives each main or page screen its checks as it resumes, and runs one. */
+    /**
+     * Gives each main or page screen its checks as it resumes, and runs one. Each screen that
+     * resumes also says whether the one in front has its lists centered, for {@link #photoWidth}.
+     */
     static final class Screens implements Application.ActivityLifecycleCallbacks {
         @Override
         public void onActivityResumed(Activity activity) {
             try {
-                if (!watches(activity.getClass().getName()) || activity.getWindow() == null) return;
+                frontWatched = watches(activity.getClass().getName());
+                if (!frontWatched || activity.getWindow() == null) return;
                 attach(activity.getWindow().getDecorView()).check();
             } catch (Throwable failure) {
                 HookStatus.threw(FAMILY, "centered feed", failure);
@@ -439,13 +562,19 @@ public final class CenteredFeed {
 
     /** One main or page screen's lists, the frames that keep them in the column, and their padding. */
     static final class Columns implements ViewTreeObserver.OnGlobalLayoutListener,
-            ViewTreeObserver.OnWindowFocusChangeListener {
+            ViewTreeObserver.OnWindowFocusChangeListener, ViewTreeObserver.OnPreDrawListener {
         private final WeakReference<View> window;
         /** Each frame or list padded, by the view. */
         final Map<View, Column> padded = new WeakHashMap<>();
         /** Each list's frame as last used, so it only moves up. Weak both ways: the frame holds the list. */
         final Map<View, WeakReference<View>> hosts = new WeakHashMap<>();
+        /** The lists the last check found with no rows running down them yet, asked again before each frame. */
+        final List<WeakReference<View>> waiting = new ArrayList<>();
+        /** When the last check ran, on the uptime clock or the time a test hands {@link #check(long)}. */
+        long checkedAt;
         boolean stopped;
+        /** Tablet layout's rail and the pages beside it, asked with the lists. */
+        final RailInset rail = new RailInset();
 
         Columns(View window) {
             this.window = new WeakReference<>(window);
@@ -462,14 +591,55 @@ public final class CenteredFeed {
             if (hasFocus) check();
         }
 
+        /**
+         * Before each frame is drawn: a list the last check found waiting for its rows that has them
+         * now gets the check it would have had from a layout of the screen (#531). Facebook's lists
+         * keep their size and lay their new rows out themselves, so nothing else is laid out and no
+         * layout of the screen follows, but every frame that shows the rows is drawn. And a frame
+         * drawn {@link #RECHECK_MS} or more after the last check checks the whole screen again:
+         * Facebook can also put a whole list in, rows and all, straight from its own layout of a page
+         * that keeps its size, as a profile opened on a tablet turned on its side and back did (S22,
+         * 1600 x 2400). No check had found that list, so it wasn't waiting, and it kept the whole width.
+         * Never holds up the frame: the padding set here lays the screen out again for the next one.
+         */
+        @Override
+        public boolean onPreDraw() {
+            if (stopped) return true;
+            try {
+                long now = SystemClock.uptimeMillis();
+                if (now - checkedAt >= RECHECK_MS || (!waiting.isEmpty() && rowsCame())) check(now);
+            } catch (Throwable failure) {
+                fail(failure);
+            }
+            return true;
+        }
+
+        /** Whether a list in {@link #waiting}, still on the screen, has rows running down it now. */
+        private boolean rowsCame() {
+            View window = this.window.get();
+            if (window == null) return false;
+            for (int i = 0; i < waiting.size(); i++) {
+                View list = waiting.get(i).get();
+                if (list != null && holds(window, list) && runsDown(list)) return true;
+            }
+            return false;
+        }
+
         void check() {
             check(SystemClock.uptimeMillis());
         }
 
-        /** Centers each wide list while on, or gives every frame its padding back once when off. */
+        /**
+         * Centers each wide list while on, or gives every frame its padding back once when off. The
+         * pages are moved clear of a tab rail first ({@link RailInset}), so a list is centered in
+         * the room beside it.
+         */
         void check(long now) {
             if (stopped) return;
+            checkedAt = now;
             try {
+                waiting.clear();
+                rail.check(window.get());
                 if (!on()) {
                     giveBackAll();
                     return;
@@ -483,6 +653,7 @@ public final class CenteredFeed {
                     View host = hostFor(list, window);
                     Column column = padded.get(host);
                     if (!centers(list, host, width)) {
+                        if (!runsDown(list) && mayGetRows(list)) waiting.add(new WeakReference<>(list));
                         if (column != null) column.giveBack(host);
                         continue;
                     }
@@ -502,14 +673,20 @@ public final class CenteredFeed {
                     center(host, column, width, now);
                 }
             } catch (Throwable failure) {
-                HookStatus.threw(FAMILY, "centered feed", failure);
-                stopped = true;
-                try {
-                    giveBackAll();
-                    forget();
-                } catch (Throwable ignored) {
-                    // Already failing; the checks stay stopped either way.
-                }
+                fail(failure);
+            }
+        }
+
+        /** Gives every frame its padding back and stops this screen's checks. */
+        private void fail(Throwable failure) {
+            HookStatus.threw(FAMILY, "centered feed", failure);
+            stopped = true;
+            waiting.clear();
+            try {
+                giveBackAll();
+                forget();
+            } catch (Throwable ignored) {
+                // Already failing; the checks stay stopped either way.
             }
         }
 
@@ -592,6 +769,7 @@ public final class CenteredFeed {
             if (!observer.isAlive()) return;
             observer.removeOnGlobalLayoutListener(this);
             observer.removeOnWindowFocusChangeListener(this);
+            observer.removeOnPreDrawListener(this);
         }
     }
 }

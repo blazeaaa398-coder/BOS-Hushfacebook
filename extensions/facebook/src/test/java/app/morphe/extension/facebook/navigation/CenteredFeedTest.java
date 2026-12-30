@@ -14,6 +14,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -30,7 +31,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowSystemClock;
+
+import java.util.concurrent.TimeUnit;
 
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.PatchFamily;
@@ -419,6 +424,94 @@ public class CenteredFeedTest {
         assertEquals("the feed is the column's width once", 666, feed.getWidth());
     }
 
+    /**
+     * #531: a profile opened on a tablet that had turned and back kept the whole width, or was
+     * narrowed late with its rows still sized for the whole width. Facebook's list lays its rows out
+     * itself once they come, so the screen isn't laid out again and no global layout follows. The
+     * list found with no rows is asked again before the next frame, and its tab page narrows then.
+     */
+    @Test
+    public void aListWhoseRowsComeWithoutALayoutOfTheScreenIsCenteredBeforeTheNextFrame() {
+        FrameLayout page = contentFrame(window);
+        // A profile whose rows all fit, as on a tablet: it doesn't scroll (seen on 591).
+        RecyclerView profile = listIn(page, false, 0, 300);
+        layOut();
+        CenteredFeed.attach(window);
+        window.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertPadding("no rows yet", page, 0, 0, 0, 0);
+        window.getViewTreeObserver().dispatchOnPreDraw();
+        assertPadding("still none", page, 0, 0, 0, 0);
+
+        // The rows come and the list lays them out itself: no layout of the screen, no global layout.
+        for (int i = 0; i < 4; i++) {
+            put(profile, new View(activity), 300);
+        }
+        profile.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1400, View.MeasureSpec.EXACTLY));
+        profile.layout(0, 0, 1000, 1400);
+        window.getViewTreeObserver().dispatchOnPreDraw();
+        assertPadding("its tab page narrowed before the frame", page, 167, 0, 167, 0);
+        layOut();
+        assertEquals("its rows are the column's width", 666, profile.getChildAt(0).getWidth());
+
+        window.getViewTreeObserver().dispatchOnPreDraw();
+        assertTrue("set once", statusLine().contains(CenteredFeed.CENTERED + " 1"));
+        assertFalse(statusLine(), statusLine().contains("threw"));
+    }
+
+    /**
+     * #531 in the order the S22 showed it at 1600 x 2400 (1 run in 5 with the check above in): Home
+     * centered on a cold start, the tablet turned on its side and back, then Profile opened for the
+     * first time. Its tab page was laid out while it loaded, with no list in it yet, and Facebook
+     * then put the list in with its rows from its own layout, laying them out itself at the size
+     * the page already had. Nothing laid the screen out, so no check found the list and it wasn't
+     * waiting for rows either: the profile kept the whole width, still so 6 s later. A frame drawn
+     * a moment later finds it.
+     */
+    @Test
+    public void aListPutInWithoutALayoutOfTheScreenIsCenteredAsTheScreenDraws() {
+        FrameLayout pager = put(window, new FrameLayout(activity), ViewGroup.LayoutParams.MATCH_PARENT);
+        FrameLayout homePage = contentFrame(pager);
+        listIn(homePage, true, 4, 300);
+        FrameLayout profilePage = contentFrame(pager);
+        // The profile's own view, showing only Facebook's loading look so far.
+        FrameLayout profileRoot = put(profilePage, new FrameLayout(activity), ViewGroup.LayoutParams.MATCH_PARENT);
+        CenteredFeed.attach(window);
+        ViewTreeObserver observer = window.getViewTreeObserver();
+        layOut();
+        observer.dispatchOnGlobalLayout();
+        assertPadding("Home on a cold start", homePage, 167, 0, 167, 0);
+        layOut(700, 1000);
+        observer.dispatchOnGlobalLayout();
+        assertPadding("Home on its side", homePage, 50, 0, 50, 0);
+        layOut();
+        observer.dispatchOnGlobalLayout();
+        assertPadding("Home upright again", homePage, 167, 0, 167, 0);
+
+        // Profile opened: laid out as it loads, with nothing in it yet.
+        layOut();
+        observer.dispatchOnGlobalLayout();
+        observer.dispatchOnPreDraw();
+        assertPadding("nothing to center yet", profilePage, 0, 0, 0, 0);
+
+        // The list comes with its rows and is laid out by its holder alone.
+        RecyclerView profile = new RecyclerView(activity, false);
+        for (int i = 0; i < 5; i++) {
+            put(profile, new View(activity), 250);
+        }
+        profileRoot.addView(profile, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        profile.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1400, View.MeasureSpec.EXACTLY));
+        profile.layout(0, 0, 1000, 1400);
+        ShadowSystemClock.advanceBy(1, TimeUnit.SECONDS);
+        observer.dispatchOnPreDraw();
+        assertPadding("the profile's tab page narrowed as the screen draws", profilePage, 167, 0, 167, 0);
+        layOut();
+        assertEquals("its rows are the column's width", 666, profile.getChildAt(0).getWidth());
+        assertPadding("Home keeps its column", homePage, 167, 0, 167, 0);
+    }
+
     @Test
     public void aListWhoseRowsIgnoreItsPaddingIsLeftWide() {
         // A list with no frame of its own whose rows Facebook sized from the list's width (Litho, 588).
@@ -564,6 +657,155 @@ public class CenteredFeedTest {
         } finally {
             TabBarScrollAway.listIdForTests = before;
         }
+    }
+
+    /** Facebook's main screen at the front, as it is when the feed binds its posts. */
+    private void mainScreenInFront() {
+        CenteredFeed.watch(activity.getApplication());
+        Activity main = Robolectric.buildActivity(FbMainTabActivity.class).setup().get();
+        new CenteredFeed.Screens().onActivityResumed(main);
+    }
+
+    /**
+     * #531: Facebook works a feed photo's box out from the whole window's width, less the post's
+     * insets, so on a tablet a photo came out sized for the screen, wider than the column, cut off
+     * at its sides and taller than it should be. The width that reaches Facebook's sizer is the
+     * column's: what the window is wider than the column comes off it, and the insets stay off.
+     */
+    @Test
+    public void aFeedPhotoIsSizedForTheColumnInsteadOfTheWindow() {
+        mainScreenInFront();
+        assertEquals("a 1000 dp window's 666 dp column", 666, CenteredFeed.photoWidth(1000));
+        assertEquals("Facebook's insets stay off", 642, CenteredFeed.photoWidth(976));
+        assertTrue(statusLine(), statusLine().contains(CenteredFeed.PHOTO_IN_COLUMN));
+        assertEquals("a width Facebook couldn't work out", 0, CenteredFeed.photoWidth(0));
+        assertEquals(1, CenteredFeed.photoWidth(1));
+
+        Settings.CENTER_FEED_ON_BIG_SCREENS.save(false);
+        assertEquals("off", 1000, CenteredFeed.photoWidth(1000));
+        Settings.CENTER_FEED_ON_BIG_SCREENS.save(true);
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertEquals("paused", 1000, CenteredFeed.photoWidth(1000));
+        PauseForTests.resume();
+
+        // A screen whose lists aren't centered keeps Facebook's photos.
+        new CenteredFeed.Screens().onActivityResumed(Robolectric.buildActivity(Activity.class).setup().get());
+        assertEquals("another screen", 1000, CenteredFeed.photoWidth(1000));
+        new CenteredFeed.Screens().onActivityResumed(Robolectric.buildActivity(ImmersiveActivity.class).setup().get());
+        assertEquals("a profile's, a group's or a Page's posts", 666, CenteredFeed.photoWidth(1000));
+        assertFalse(statusLine(), statusLine().contains("threw"));
+    }
+
+    /** As the tablet turns, a photo Facebook sizes next follows the window's column. */
+    @Test
+    public void aFeedPhotoFollowsTheColumnAsTheWindowChanges() {
+        mainScreenInFront();
+        RuntimeEnvironment.setQualifiers("+w1400dp-h1000dp");
+        assertEquals("a big tablet on its side, the widest column", 920, CenteredFeed.photoWidth(1400));
+        RuntimeEnvironment.setQualifiers("+w1280dp-h800dp");
+        assertEquals("two thirds of a 1280 dp window", 853, CenteredFeed.photoWidth(1280));
+        RuntimeEnvironment.setQualifiers("+w840dp-h1300dp");
+        assertEquals("an 840 dp window keeps the 600 dp column", 600, CenteredFeed.photoWidth(840));
+        RuntimeEnvironment.setQualifiers("+w600dp-h960dp");
+        assertEquals("a 600 dp window is the column already", 600, CenteredFeed.photoWidth(600));
+    }
+
+    /**
+     * #531: with the tablet on its side the column is wider than the window is tall, so a 2:3 photo
+     * came out taller than the window. Its box keeps the column's width and the window's height. A
+     * photo wider than it's tall doesn't use the aspect, so it's left and not counted.
+     */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    public void aTallFeedPhotoKeepsToTheWindowOnItsSide() {
+        mainScreenInFront();
+        int width = CenteredFeed.photoWidth(1280);
+        assertEquals("a wide photo", 2f / 3, CenteredFeed.photoAspect(2f / 3, width, 1500, 1000), 0f);
+        assertFalse(statusLine(), statusLine().contains(CenteredFeed.PHOTO_KEPT_TO_WINDOW));
+        assertEquals(853f / 800, CenteredFeed.photoAspect(2f / 3, width, 1000, 1500), 0.0001f);
+        assertTrue(statusLine(), statusLine().contains(CenteredFeed.PHOTO_KEPT_TO_WINDOW));
+        assertEquals("a square one is as tall as it's wide", 853f / 800, CenteredFeed.photoAspect(2f / 3, width, 900, 900), 0.0001f);
+        assertEquals("already keeps the box to the window", 1.2f, CenteredFeed.photoAspect(1.2f, width, 1000, 1500), 0f);
+
+        Settings.CENTER_FEED_ON_BIG_SCREENS.save(false);
+        assertEquals("off", 2f / 3, CenteredFeed.photoAspect(2f / 3, 1280, 1000, 1500), 0f);
+        Settings.CENTER_FEED_ON_BIG_SCREENS.save(true);
+        RuntimeEnvironment.setQualifiers("+w800dp-h1280dp");
+        assertEquals("upright", 2f / 3, CenteredFeed.photoAspect(2f / 3, 600, 1000, 1500), 0f);
+        assertFalse(statusLine(), statusLine().contains("threw"));
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    public void aPhonesFeedPhotoKeepsFacebooksWidth() {
+        mainScreenInFront();
+        assertEquals(1233, CenteredFeed.photoWidth(1233));
+        RuntimeEnvironment.setQualifiers("+w891dp-h411dp");
+        assertEquals("on its side, its window's column", 1800, CenteredFeed.photoWidth(2673));
+    }
+
+    /**
+     * Discussion #752: on a small tablet the 600 dp column still filled most of the screen and a
+     * post took the whole of it. A picked width, a percent of the window, sets the column instead,
+     * never under 360 dp, and 100 is the whole width, so nothing's centered. A window no wider than
+     * 600 dp stays a phone's whatever's picked, and a blank pick is the two thirds rule. Facebook's
+     * photos follow the picked column too.
+     */
+    @Test
+    public void aPickedColumnWidthIsAPercentOfTheWindow() {
+        assertEquals("blank", -1, CenteredFeed.pickedPercent(""));
+        assertEquals("held to its range", CenteredFeed.MIN_PICKED_PERCENT, CenteredFeed.pickedPercent("30"));
+        assertEquals(CenteredFeed.MAX_PICKED_PERCENT, CenteredFeed.pickedPercent("150"));
+        assertEquals("not a number", -1, CenteredFeed.pickedPercent("abc"));
+        assertEquals(666, CenteredFeed.columnDp(1000, -1));
+        assertEquals(500, CenteredFeed.columnDp(1000, 50));
+        assertEquals("never under 360 dp", 360, CenteredFeed.columnDp(700, 40));
+        assertEquals("a phone keeps its window", 600, CenteredFeed.columnDp(600, 50));
+        assertEquals(1000, CenteredFeed.columnDp(1000, 100));
+
+        RecyclerView feed = listOf(true, 4, 300, ViewGroup.LayoutParams.MATCH_PARENT);
+        CenteredFeed.Columns columns = new CenteredFeed.Columns(window);
+        Settings.CENTER_FEED_WIDTH.save("50");
+        try {
+            layOut(1000, 1400);
+            columns.check(0);
+            assertPadding("half the window", feed, 250, 0, 250, 0);
+            Settings.CENTER_FEED_WIDTH.save("30");
+            columns.check(100);
+            assertPadding("held to 40 percent", feed, 300, 0, 300, 0);
+            layOut(700, 1000);
+            columns.check(200);
+            assertPadding("never under 360 dp", feed, 170, 0, 170, 0);
+            Settings.CENTER_FEED_WIDTH.save("100");
+            layOut(1000, 1400);
+            columns.check(300);
+            assertPadding("the whole width", feed, 0, 0, 0, 0);
+            Settings.CENTER_FEED_WIDTH.save("80");
+            layOut(600, 1000);
+            columns.check(400);
+            assertPadding("a 600 dp window stays a phone's", feed, 0, 0, 0, 0);
+            layOut(823, 380);
+            columns.check(500);
+            assertPadding("a phone on its side", feed, 82, 0, 82, 0);
+
+            mainScreenInFront();
+            Settings.CENTER_FEED_WIDTH.save("50");
+            assertEquals("a photo in the picked column", 500, CenteredFeed.photoWidth(1000));
+            Settings.CENTER_FEED_WIDTH.save("");
+            layOut(1000, 1400);
+            columns.check(600);
+            assertPadding("blank, two thirds", feed, 167, 0, 167, 0);
+            assertEquals(666, CenteredFeed.photoWidth(1000));
+            assertFalse(statusLine(), statusLine().contains("threw"));
+        } finally {
+            Settings.CENTER_FEED_WIDTH.resetToDefault();
+        }
+    }
+
+    @Test
+    public void thePickedWidthStartsBlankAndNeedsNoRestart() {
+        assertEquals("", Settings.CENTER_FEED_WIDTH.defaultValue);
+        assertFalse("a change shows when the settings close", Settings.CENTER_FEED_WIDTH.rebootApp);
     }
 
     /** A list that scrolls sideways, like a row of cards. */

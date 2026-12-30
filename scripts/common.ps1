@@ -243,6 +243,52 @@ function Get-ReleaseBundlePath {
     return Join-Path $Root "patches/build/release/patches-$Version.mpp"
 }
 
+function Get-BundlePublicKey {
+    <#
+    .SYNOPSIS
+        The Base64 Ed25519 public key morphe-signing.pub publishes for the bundle signature.
+    .DESCRIPTION
+        The shared Hush release driver holds a fresh bundle's MorpheSig1 comment to this key
+        before anything else runs: Manager pins the first key a source signs with.
+    #>
+    param([Parameter(Mandatory = $true)][string]$Root)
+
+    $path = Join-Path $Root 'morphe-signing.pub'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "There is no morphe-signing.pub at $path." }
+    $key = (Get-Content -LiteralPath $path -Raw).Trim()
+    if ($key -cnotmatch '^[A-Za-z0-9+/]{43}=$') { throw "morphe-signing.pub is not a Base64 Ed25519 public key: $key" }
+    return $key
+}
+
+function Get-BundleSignature {
+    <#
+    .SYNOPSIS
+        The MorpheSig1 signature in a bundle's zip comment, or $null when it has none.
+    .DESCRIPTION
+        The comment is "MorpheSig1 <public key> <signature>", both Base64, as signBundle in
+        patches/build.gradle.kts writes it after verifying its own signature. This reads the shape
+        only; Morphe's patcher verifies the signature again when a Manager loads the bundle.
+        tools/release_text.py's bundle_signer reads the same comment for the index.
+    #>
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $bytes = [IO.File]::ReadAllBytes($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path))
+    $last = $bytes.Length - 22
+    for ($at = $last; $at -ge [Math]::Max(0, $last - 0xFFFF); $at--) {
+        if ($bytes[$at] -eq 0x50 -and $bytes[$at + 1] -eq 0x4b -and $bytes[$at + 2] -eq 5 -and $bytes[$at + 3] -eq 6 -and
+            ($bytes[$at + 20] + 256 * $bytes[$at + 21]) -eq $bytes.Length - $at - 22) {
+            $size = $bytes.Length - $at - 22
+            if ($size -eq 0) { return $null }
+            $comment = [Text.Encoding]::ASCII.GetString($bytes, $at + 22, $size)
+            if ($comment -cnotmatch '^MorpheSig1 ([A-Za-z0-9+/]{43}=) ([A-Za-z0-9+/]{86}==)$') {
+                throw "$Path has a zip comment that is not a MorpheSig1 signature."
+            }
+            return [pscustomobject]@{ PublicKey = $Matches[1]; Signature = $Matches[2] }
+        }
+    }
+    throw "$Path is not a zip archive."
+}
+
 function Get-SourcesNewerThanBundle {
     <#
     .SYNOPSIS
@@ -674,31 +720,6 @@ function Invoke-HeavyJob {
     $global:LASTEXITCODE = [int]$code
 }
 
-function Set-GitHubPackagesCredential {
-    <#
-    .SYNOPSIS
-        Fills GITHUB_ACTOR and GITHUB_TOKEN from the gh CLI when either is missing, or throws.
-    .DESCRIPTION
-        The Morphe settings plugin resolves from GitHub Packages, which needs a reader token. A
-        hook runs with git's environment, not the shell's, and a release script can start from a
-        shell that never set them, so they're usually absent and the build fails while applying
-        the plugin, long before a test runs. The pre-push gate and the release preflight both ask
-        here, so both say the same thing when neither the variables nor a signed-in gh are there.
-    #>
-    if ($env:GITHUB_ACTOR -and $env:GITHUB_TOKEN) { return }
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-        throw ('Set GITHUB_ACTOR and GITHUB_TOKEN, or install the gh CLI: the patches ' +
-            'plugin resolves from GitHub Packages and cannot be applied without them.')
-    }
-    $login = (& gh api user --jq .login 2>$null)
-    $token = (& gh auth token 2>$null)
-    if ([string]::IsNullOrWhiteSpace($login) -or [string]::IsNullOrWhiteSpace($token)) {
-        throw 'gh is not signed in, so the patches plugin cannot be resolved. Run gh auth login.'
-    }
-    $env:GITHUB_ACTOR = $login
-    $env:GITHUB_TOKEN = $token
-}
-
 function Assert-UrlReachable {
     <#
     .SYNOPSIS
@@ -739,6 +760,40 @@ function Assert-UrlReachable {
         throw ("The ${Description} ${Uri} answered HTTP ${status}. " + $FailureHint)
     }
     Write-Host ("[release] ${Description} answers 200: " + $Uri)
+}
+
+function Get-GitHubRepositoryDescription {
+    <#
+    .SYNOPSIS
+        The description GitHub shows for [Slug]: through gh when it answers, else the public API.
+    .DESCRIPTION
+        The release facts check reads it on every release, and gh used to be its only way in, so a
+        machine without a signed-in gh stopped there although nothing else in the check needed one.
+        GitHub's public API answers a public repository with no token (60 requests an hour from one
+        address), plenty for one read. It wants a User-Agent, which names this script and no one.
+    #>
+    param([Parameter(Mandatory)][string]$Slug)
+    if (Get-Command gh -ErrorAction SilentlyContinue) {
+        $global:LASTEXITCODE = 0
+        $fromGh = "$(& gh api "repos/$Slug" --jq '.description' 2>$null)"
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($fromGh)) { return $fromGh.Trim() }
+    }
+    $uri = "https://api.github.com/repos/$Slug"
+    try {
+        # -UseBasicParsing for Windows PowerShell, as in Assert-UrlReachable.
+        $response = Invoke-WebRequest -Uri $uri -TimeoutSec 60 -UseBasicParsing `
+            -Headers @{ 'User-Agent' = 'hushfacebook-release-facts'; Accept = 'application/vnd.github+json' }
+        $content = $response.Content
+        if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
+        $fromApi = [string]($content | ConvertFrom-Json).description
+    } catch {
+        throw ("Could not read the description of $Slug, through gh or from ${uri}: $($_.Exception.Message). " +
+            'Run gh auth login, or pass -SkipUrlCheck to run the rest without it.')
+    }
+    if ([string]::IsNullOrWhiteSpace($fromApi)) {
+        throw ("GitHub gave no description for $Slug. Pass -SkipUrlCheck to run the rest without it.")
+    }
+    return $fromApi.Trim()
 }
 
 function Use-Utf8ConsoleOutput {

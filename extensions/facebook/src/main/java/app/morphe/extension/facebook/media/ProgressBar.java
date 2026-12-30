@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -250,6 +251,24 @@ public final class ProgressBar {
     /** Counted each time a bar hidden that way shows again because the reel it holds is back on screen. */
     static final String STRANDED_BACK = "Reel bar back with the reel it holds";
 
+    /**
+     * Counted each time a reel plays while the registry's last pick is another reel, and the
+     * hand-over Facebook asked for that reel earlier runs again (#575, #738).
+     */
+    static final String PLAYING_HANDED = "Reel bar handed to the reel playing after Facebook left it on another";
+
+    /**
+     * How long after a player starts {@link #playsWithoutBar} looks at it. Facebook's own hand-over
+     * comes before the reel plays on the S22, and one that waits for the reel's player within a second.
+     */
+    static final long PLAY_LOOK_MS = 1000;
+
+    /** The hook name {@link #reelPlays} and {@link #playsWithoutBar} report under. */
+    private static final String PLAY_HOOK = "reel bar for the reel playing";
+
+    /** How many reels' hand-overs {@link #keptAsks} holds. */
+    static final int ASKS_KEPT = 12;
+
     /** Counted each time Facebook's Reels scrubber registry, its hide flag set, hides every bar instead of handing one over. */
     static final String REGISTRY_HID_EVERY_BAR = "Reel bar hidden on every reel by Facebook's registry";
 
@@ -401,6 +420,8 @@ public final class ProgressBar {
     static void forgetWatchesForTests() {
         watches.clear();
         releasedBar = null;
+        takenBars.clear();
+        checkedBar = null;
     }
 
     /** Facebook's footer lift in its place, for tests, where the stub has nothing behind it. */
@@ -455,8 +476,9 @@ public final class ProgressBar {
 
     /**
      * A scrubber Facebook's light mount just handed a reel, watched from the mount until its progress
-     * update first draws that reel ({@link #refreshesTime} is reached), the next mount, or {@link
-     * #UPDATE_CHECKS} checks.
+     * update draws that reel past its start ({@link #refreshesTime} is reached), the next mount, or
+     * {@link #UPDATE_CHECKS} checks. A draw at the start alone doesn't end it: a reel still loading
+     * draws once at 0:00, and an update that then finds the player not ready stops for good (#575).
      */
     private static final class Watch {
         final WeakReference<Object> scrubber;
@@ -469,6 +491,18 @@ public final class ProgressBar {
         boolean reloaded;
         /** Started as the bar was let go, by {@link #updateAfterRelease}, not by a reel taken (#575). */
         boolean released;
+        /** When the update last drew the reel with its bar still at the start, or 0. */
+        long drewStartAt;
+        /** The bar it drew then. */
+        @Nullable WeakReference<View> startBar;
+
+        /** Whether the update needs no help: it drew just now, or a finger is on the bar. */
+        boolean busy() {
+            if (drewStartAt == 0) return false;
+            if (SystemClock.uptimeMillis() - drewStartAt < UPDATE_CHECK_MS) return true;
+            View bar = startBar == null ? null : startBar.get();
+            return bar != null && bar.isPressed();
+        }
 
         Watch(Object scrubber, @Nullable String reel) {
             this.scrubber = new WeakReference<>(scrubber);
@@ -622,8 +656,62 @@ public final class ProgressBar {
         }
     }
 
+    /** The call {@link #asksHandOver} was just handed while the bar is kept, until {@link #handsOver} says which reel it's for. */
+    @Nullable
+    private static KeptAsk keptNow;
+
+    /**
+     * The hand-overs Facebook's registry was asked for while the bar is kept, the newest {@link
+     * #ASKS_KEPT}, by their reel's id, for {@link #playsWithoutBar} (#575). Main thread only.
+     */
+    private static final Map<String, KeptAsk> keptAsks = new LinkedHashMap<String, KeptAsk>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, KeptAsk> eldest) {
+            return size() > ASKS_KEPT;
+        }
+    };
+
+    /**
+     * One registry call's arguments, held weakly, so a kept call never keeps a closed viewer's
+     * Activity. One that has lost any of them runs no more.
+     */
+    private static final class KeptAsk {
+        final WeakReference<Object> registry;
+        private final WeakReference<?>[] parts;
+        @Nullable private final Integer key;
+        private final int index;
+
+        KeptAsk(@Nullable Object registry, @Nullable Object context, @Nullable Object session, @Nullable Object reel,
+                @Nullable Object host, @Nullable Object surface, @Nullable Object origin, @Nullable Integer key, int index) {
+            this.registry = new WeakReference<>(registry);
+            Object[] held = {registry, context, session, reel, host, surface, origin};
+            parts = new WeakReference<?>[held.length];
+            for (int i = 0; i < held.length; i++) parts[i] = held[i] == null ? null : new WeakReference<>(held[i]);
+            this.key = key;
+            this.index = index;
+        }
+
+        /** The hand-over on these arguments, or null once one of them is gone. */
+        @Nullable
+        Runnable call() {
+            Object[] held = new Object[parts.length];
+            for (int i = 0; i < parts.length; i++) {
+                if (parts[i] == null) continue;
+                held[i] = parts[i].get();
+                if (held[i] == null) return null;
+            }
+            return () -> handOverWith(held[0], held[1], held[2], held[3], held[4], held[5], held[6], key, index);
+        }
+    }
+
     /** The unit requested by the registry. Only consulted on its missing-ID branch. */
     @Nullable private static WeakReference<Object> requestedReel;
+
+    /** The player origin the registry was last asked with, for the debug lines of a stopped hand-over. */
+    @Nullable private static WeakReference<Object> askedOrigin;
+
+    /** The origin of the last player Tap to play held, for the same lines. */
+    @Nullable private static volatile WeakReference<Object> heldOrigin;
 
     /** A load retry clears the bar info for the duration of the call. Keep its ID with its own label. */
     @Nullable private static Pick retryingLoad;
@@ -723,6 +811,8 @@ public final class ProgressBar {
         currentAsk = null;
         askNow = null;
         asked.clear();
+        keptNow = null;
+        keptAsks.clear();
         noPlayerAsk = null;
         noPlayerTries = 0;
         askingAgain = false;
@@ -1012,8 +1102,10 @@ public final class ProgressBar {
         try {
             currentAsk = null;
             askNow = null;
+            keptNow = null;
             askingRegistry = new WeakReference<>(registry);
             requestedReel = reel == null ? null : new WeakReference<>(reel);
+            askedOrigin = origin == null ? null : new WeakReference<>(origin);
             if (handingHeld) return;
             if (!askingAgain) {
                 noPlayerAsk = null;
@@ -1023,15 +1115,11 @@ public final class ProgressBar {
             boolean kept = Settings.KEEP_PROGRESS_BAR.get();
             boolean window = WindowNextReel.on();
             if (!kept && !window) return;
-            Runnable ask = () -> {
-                HandOverAgain forced = handOverAgainForTests;
-                if (forced != null) {
-                    forced.handOver(registry, context, session, reel, host, surface, origin, key, index);
-                } else {
-                    handOverAgain(registry, context, session, reel, host, surface, origin, key, index);
-                }
-            };
-            if (kept) currentAsk = ask;
+            Runnable ask = () -> handOverWith(registry, context, session, reel, host, surface, origin, key, index);
+            if (kept) {
+                currentAsk = ask;
+                keptNow = new KeptAsk(registry, context, session, reel, host, surface, origin, key, index);
+            }
             if (window) askNow = new Asked(registry, ask);
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "reel registry", failure);
@@ -1055,19 +1143,121 @@ public final class ProgressBar {
             HookStatus.bound(FAMILY, "reel registry");
             HookStatus.counted(FAMILY, REGISTRY_NO_PLAYER);
             if (ask == null) return;
+            // A registry asked with another origin than the player's never finds it (bare reels viewer link, ROADMAP P3).
+            Object origin = askedOrigin == null ? null : askedOrigin.get();
             if (noPlayerTries >= NO_PLAYER_TRIES) {
                 noPlayerAsk = null;
+                WeakReference<Object> held = heldOrigin;
+                Object waiting = held == null ? null : held.get();
                 Logger.printDebug(() -> "Reel bar: the reel's player still wasn't made after " + NO_PLAYER_TRIES
-                        + " more hand-overs, so the bar is left as Facebook has it");
+                        + " more hand-overs for origin " + origin + ", so the bar is left as Facebook has it"
+                        + " (the last player Tap to play held has origin " + waiting + ")");
                 return;
             }
             int tries = ++noPlayerTries;
             noPlayerAsk = ask;
-            Logger.printDebug(() -> "Reel bar: Facebook's registry stopped short, the reel's player isn't made yet, so its hand-over runs again in "
-                    + NO_PLAYER_MS + " ms (" + tries + " of " + NO_PLAYER_TRIES + ")");
+            Logger.printDebug(() -> "Reel bar: Facebook's registry stopped short, the reel's player isn't made yet for origin "
+                    + origin + ", so its hand-over runs again in " + NO_PLAYER_MS + " ms (" + tries + " of " + NO_PLAYER_TRIES + ")");
             Utils.runOnMainThreadDelayed(() -> handOverForPlayer(ask), NO_PLAYER_MS);
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "reel registry", failure);
+        }
+    }
+
+    /** Facebook's registry hand-over on these arguments, or a test's stand-in for it. */
+    private static void handOverWith(Object registry, Object context, Object session, Object reel, Object host,
+                                     Object surface, Object origin, @Nullable Integer key, int index) {
+        HandOverAgain forced = handOverAgainForTests;
+        if (forced != null) {
+            forced.handOver(registry, context, session, reel, host, surface, origin, key, index);
+        } else {
+            handOverAgain(registry, context, session, reel, host, surface, origin, key, index);
+        }
+    }
+
+    /** Keeps the registry call running now as the one for [shown], for {@link #playsWithoutBar}. */
+    private static void keepsForPlay(@Nullable String shown) {
+        KeptAsk ask = keptNow;
+        keptNow = null;
+        if (ask != null && shown != null && !shown.isEmpty()) keptAsks.put(shown, ask);
+    }
+
+    /**
+     * From Tap to play's hook, first in every player's start, on any thread: while the bar is kept,
+     * the player is looked at again {@link #PLAY_LOOK_MS} later ({@link #playsWithoutBar}). Never throws.
+     */
+    static void reelPlays(@Nullable Object player) {
+        try {
+            if (player == null || !barKept()) return;
+            WeakReference<Object> held = new WeakReference<>(player);
+            Utils.runOnMainThreadDelayed(() -> playsWithoutBar(held), PLAY_LOOK_MS);
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, PLAY_HOOK, failure);
+        }
+    }
+
+    /**
+     * From Tap to play's hook, for a player it holds, on any thread: while the bar is kept, the
+     * player's origin is kept for the debug line of a hand-over that gave up. With Tap to play on,
+     * the bare reels viewer link's reels after the first never play, so no other line names the
+     * origin their players have (ROADMAP P3). Any held player counts, since a player whose origin
+     * isn't a Reels viewer's one is just what that line looks for. Never throws.
+     */
+    static void reelHeld(@Nullable Object player) {
+        try {
+            if (player == null || !barKept()) return;
+            Object origin = TapToPlay.origins.of(player);
+            heldOrigin = origin == null ? null : new WeakReference<>(origin);
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, PLAY_HOOK, failure);
+        }
+    }
+
+    /**
+     * {@link #PLAY_LOOK_MS} after [held] started. A reel can play while Facebook's registry is left on
+     * another one: after a drag of a reel's bar and a swipe back and on again, Facebook never asked the
+     * registry for the reel swiped back to, and the scrubber kept the reel swiped away from, its time
+     * and length over the reel playing and standing still once that reel paused (#575). Hidden by
+     * {@link #strandedOn}, the bar was gone instead (#738). So a Reels player still playing on screen,
+     * whose reel the registry was asked for before while its last pick is another reel, has the
+     * registry hand the scrubber that reel again, on the arguments Facebook asked with. A hand-over
+     * Facebook is still waiting on for the reel's player or a scrubber's load goes first.
+     */
+    private static void playsWithoutBar(WeakReference<Object> held) {
+        try {
+            Object player = held.get();
+            if (player == null || !barKept()) return;
+            BackgroundPlay.PlayerReader reader = BackgroundPlay.reader;
+            if (!reader.playing(player) || !BackgroundPlay.inReels(player) || PictureInPicture.offScreen(player)) return;
+            String id = reader.videoId(player);
+            KeptAsk ask = id == null ? null : keptAsks.get(id);
+            if (ask == null) {
+                // Whether Facebook gave this reel a scrubber at all (bare reels viewer link, ROADMAP P3).
+                if (id != null) {
+                    Logger.printDebug(() -> "Reel bar: " + reelName(id) + " plays from origin " + TapToPlay.origins.of(player)
+                            + " and Facebook's registry handed it no scrubber lately");
+                }
+                return;
+            }
+            Pick pick = lastPicks.get(ask.registry.get());
+            View label = pick == null ? null : pick.label.get();
+            if (label == null || id.equals(pick.shown) || !label.isAttachedToWindow()) return;
+            if (noPlayerAsk != null || missedHandOver != null) return;
+            Runnable call = ask.call();
+            if (call == null) {
+                keptAsks.remove(id);
+                Logger.printDebug(() -> "Reel bar: " + reelName(id) + " plays on another reel's bar, and what Facebook asked "
+                        + "its registry with for it is gone, so its hand-over can't run again");
+                return;
+            }
+            HookStatus.invoked(FAMILY);
+            HookStatus.bound(FAMILY, PLAY_HOOK);
+            HookStatus.counted(FAMILY, PLAYING_HANDED);
+            Logger.printDebug(() -> "Reel bar: " + reelName(id) + " plays and Facebook's registry last picked the scrubber for "
+                    + reelName(pick.shown) + ", so its hand-over for " + reelName(id) + " runs again");
+            call.run();
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, PLAY_HOOK, failure);
         }
     }
 
@@ -1280,6 +1470,7 @@ public final class ProgressBar {
             ReelBarFollow.taken(label);
             lastPicks.put(askingRegistry.get(), new Pick(label, bar, shown));
             keepsAsk(shown);
+            keepsForPlay(shown);
             if (shown != null && !shown.isEmpty() && shown.equals(held)) {
                 HandOver over = handOvers.remove(label);
                 if (over != null && showBarAgain(over)) {
@@ -1518,18 +1709,21 @@ public final class ProgressBar {
                 return;
             }
             HandOver over = handOvers.get(label);
-            if (over == null || !over.hidden) {
+            if ((over == null || !over.hidden) && !watch.busy()) {
                 HookStatus.invoked(FAMILY);
                 HookStatus.bound(FAMILY, "reel bar update again");
                 watch.runs++;
-                if (watch.runs == HELD_HAND_OVER_RUN && watch.reloaded && over == null && label.isShown()) {
+                if (watch.runs == HELD_HAND_OVER_RUN && watch.reloaded && watch.drewStartAt == 0
+                        && over == null && label.isShown()) {
                     handOverHeldAgain(scrubber, watch.reel);
                     // A hand-over that went through ran the light mount, which started a watch of its own.
                     if (watches.get(label) != watch) return;
                 }
                 HookStatus.counted(FAMILY, UPDATE_AGAIN);
                 if (watch.runs == 1) {
-                    Logger.printDebug(() -> watch.released
+                    Logger.printDebug(() -> watch.drewStartAt != 0
+                            ? "Reel bar: " + watched(watch) + " drew only its start, so its update runs again"
+                            : watch.released
                             ? "Reel bar: nothing drew since the bar was let go, so its update runs again"
                             : "Reel bar: nothing drew " + reelName(watch.reel) + " since Facebook handed over the bar, so its update runs again");
                 }
@@ -1636,25 +1830,39 @@ public final class ProgressBar {
     }
 
     // Search can report playback not ready on every update after a seek until the video
-    // loops. Its own playback position still advances. Follow just the last released bar.
+    // loops. Its own playback position still advances. Follow the last released bar, and the
+    // bar of each reel just taken: one only swiped to can sit at 0:00 the same way (#575).
     private static final class ReleasedBar {
         final WeakReference<Object> scrubber;
-        final WeakReference<View> bar;
+        /** Null on a reel just taken, until its first draw. */
+        @Nullable WeakReference<View> bar;
         final long after = SystemClock.uptimeMillis() + BAR_RELEASE_MS;
         int previous = -1;
         long movedAt;
         boolean counted;
 
-        ReleasedBar(Object scrubber, View bar) {
+        ReleasedBar(Object scrubber, @Nullable View bar) {
             this.scrubber = new WeakReference<>(scrubber);
-            this.bar = new WeakReference<>(bar);
+            this.bar = bar == null ? null : new WeakReference<>(bar);
+        }
+
+        boolean isOf(View other) {
+            return bar != null && bar.get() == other;
         }
     }
 
+    /** Counted each time a reel only swiped to has its bar follow playback the player calls not ready. */
+    static final String TAKEN_FOLLOWED = "Reel bar followed playback on a new reel";
+
     @Nullable private static ReleasedBar releasedBar;
+    /** The reels just taken, by scrubber, until their bar is pressed. Main thread only. */
+    private static final Map<Object, ReleasedBar> takenBars = new WeakHashMap<>();
+    /** The one {@link #checkReleasedBar} last answered yes for, whose position comes next. */
+    @Nullable private static ReleasedBar checkedBar;
 
     static void barPressed(View bar) {
-        if (releasedBar != null && releasedBar.bar.get() == bar) releasedBar = null;
+        if (releasedBar != null && releasedBar.isOf(bar)) releasedBar = null;
+        takenBars.values().removeIf(taken -> taken.isOf(bar));
     }
 
     private static void takesReel(@Nullable ViewGroup label, @Nullable Object scrubber) {
@@ -1663,15 +1871,19 @@ public final class ProgressBar {
             queuedLoads.values().removeIf(load -> load.label.get() == label);
         }
         if (releasedBar != null && releasedBar.scrubber.get() == scrubber) releasedBar = null;
+        if (scrubber != null) takenBars.put(scrubber, new ReleasedBar(scrubber, null));
     }
 
     /** Called on the main thread after the scroll and visibility guards, before the player test. */
     public static boolean checkReleasedBar(Object scrubber) {
         try {
             ReleasedBar last = releasedBar;
-            if (last == null || last.scrubber.get() != scrubber) return false;
-            View bar = last.bar.get();
-            return bar != null && !bar.isPressed() && SystemClock.uptimeMillis() >= last.after
+            if (last == null || last.scrubber.get() != scrubber) last = takenBars.get(scrubber);
+            checkedBar = last;
+            if (last == null) return false;
+            View bar = last.bar == null ? null : last.bar.get();
+            if (last.bar != null && (bar == null || bar.isPressed())) return false;
+            return SystemClock.uptimeMillis() >= last.after
                     && Utils.settingsReady() && !HushfacebookPause.isPaused() && Settings.KEEP_PROGRESS_BAR.get();
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "released bar", failure);
@@ -1683,7 +1895,7 @@ public final class ProgressBar {
      * between ticks, but give a paused player its normal stop condition back. */
     public static boolean movingAfterRelease(int positionMs) {
         try {
-            ReleasedBar last = releasedBar;
+            ReleasedBar last = checkedBar;
             if (last == null) return false;
             int previous = last.previous;
             last.previous = positionMs;
@@ -1696,7 +1908,7 @@ public final class ProgressBar {
             last.movedAt = now;
             if (!last.counted) {
                 last.counted = true;
-                HookStatus.counted(FAMILY, "Reel bar followed playback after a seek");
+                HookStatus.counted(FAMILY, last == releasedBar ? "Reel bar followed playback after a seek" : TAKEN_FOLLOWED);
             }
             return true;
         } catch (Throwable failure) {
@@ -2175,9 +2387,20 @@ public final class ProgressBar {
             ReelBarFollow.updated(label);
             SeekPreviewRoom.updated(label, bar);
             // Facebook found the reel's position and length and moved the bar: the update draws.
-            Watch watch = watches.remove(label);
+            Watch watch = watches.get(label);
+            WeakReference<Object> on = scrubbers.get(label);
+            ReleasedBar taken = on == null ? null : takenBars.get(on.get());
+            if (taken != null && bar != null) taken.bar = new WeakReference<>(bar);
+            if (watch != null && bar instanceof SeekBar && ((SeekBar) bar).getProgress() == 0) {
+                watch.drewStartAt = SystemClock.uptimeMillis();
+                watch.startBar = new WeakReference<>(bar);
+                watch = null;
+            } else {
+                watches.remove(label);
+            }
             if (watch != null && watch.runs > 0) {
-                Logger.printDebug(() -> "Reel bar: " + watched(watch) + " drew after its update ran again " + watch.runs + " time(s)");
+                Watch drew = watch;
+                Logger.printDebug(() -> "Reel bar: " + watched(drew) + " drew after its update ran again " + drew.runs + " time(s)");
             }
             if (bar != null) {
                 sheetBars.put(bar, new WeakReference<>(label));
@@ -2343,8 +2566,7 @@ public final class ProgressBar {
      */
     public static boolean liftsFooter() {
         try {
-            if (Utils.settingsReady() && Settings.KEEP_PROGRESS_BAR.get() && !Settings.KEEP_PROGRESS_BAR_TIME.get()
-                    && !keepsCornerSpeaker()) {
+            if (Utils.settingsReady() && Settings.KEEP_PROGRESS_BAR.get() && !timeRow() && !keepsCornerSpeaker()) {
                 HookStatus.invoked(FAMILY);
                 HookStatus.bound(FAMILY, "reel caption lift");
                 HookStatus.counted(FAMILY, FOOTER_LEFT_DOWN);
@@ -2399,7 +2621,7 @@ public final class ProgressBar {
             if (status == null || !Utils.settingsReady() || !Settings.KEEP_PROGRESS_BAR.get()) {
                 return 0f;
             }
-            boolean time = Settings.KEEP_PROGRESS_BAR_TIME.get();
+            boolean time = timeRow();
             float room = 0f;
             if (time || STATUS_DRAGGING.equals(status)) {
                 if (!STATUS_VISIBLE.equals(status)) {
@@ -2633,6 +2855,30 @@ public final class ProgressBar {
     /** Whether the reel's time label stays up: the bar is kept and the time switch is on. */
     static boolean showsTime() {
         return Utils.settingsReady() && Settings.KEEP_PROGRESS_BAR.get() && Settings.KEEP_PROGRESS_BAR_TIME.get();
+    }
+
+    /** Whether the kept time stays up in a row of its own above the bar. */
+    static boolean showsTimeAbove() {
+        return showsTime() && !Settings.KEEP_PROGRESS_BAR_TIME_BESIDE.get();
+    }
+
+    /**
+     * Whether the kept time stays up at the end of the bar, on its line (#729). Once it sits there the
+     * footer needs no row for it, as with the time off ({@link #timeRow}).
+     */
+    public static boolean timeBeside() {
+        return showsTime() && Settings.KEEP_PROGRESS_BAR_TIME_BESIDE.get();
+    }
+
+    /**
+     * With the settings ready: whether the time needs a row above the bar ({@link #liftsFooter},
+     * {@link #playingRoom}). With Put the time beside the bar on, that's until a time sits beside its
+     * bar ({@link SeekPreviewRoom#timeSitsBeside}): a reel loaded paused kept its time above the bar
+     * until it played, and its caption, laid out from the switch alone, ended under the time (#729).
+     */
+    private static boolean timeRow() {
+        return Settings.KEEP_PROGRESS_BAR_TIME.get()
+                && (!Settings.KEEP_PROGRESS_BAR_TIME_BESIDE.get() || !SeekPreviewRoom.timeSitsBeside());
     }
 
     private static boolean keeps(String hook, String counted) {

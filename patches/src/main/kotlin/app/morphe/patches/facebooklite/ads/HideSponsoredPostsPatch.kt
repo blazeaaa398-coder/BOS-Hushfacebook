@@ -17,6 +17,7 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.facebooklite.liteExtensionPatch
+import app.morphe.patches.facebooklite.markLitePatched
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.classDefForEachReferencing
 import app.morphe.util.superclassChain
@@ -76,8 +77,8 @@ internal data class LiteSponsoredSites(
 val hideSponsoredPostsInLitePatch = patch(
     name = "Hide sponsored posts in Lite",
     description = "Removes sponsored posts from Facebook Lite's news feed, with no gap left behind. On by " +
-        "default, with no switch, since Lite has no Hushfacebook settings. Unpack Lite with Hush Unpacker " +
-        "before you patch it.",
+        "default. Turn it off on Lite's Hushfacebook settings page: hold Lite's icon and tap Hushfacebook. " +
+        "Unpack Lite with Hush Unpacker before you patch it.",
     default = true,
 ) {
     category("Ads")
@@ -85,7 +86,10 @@ val hideSponsoredPostsInLitePatch = patch(
     compatibleWith(*AppCompatibilities.facebookLite())
 
     execute {
-        hideLiteSponsoredUnits()
+        val sites = hideLiteSponsoredUnits()
+        // Ads Lite's feed labels "Sponsored" or "Ad" (#791), found as the feed list lays out its rows.
+        fillLiteFeedStubs(hookLiteFeedLayout(sites.unitClass))
+        markLitePatched("hideSponsoredPatched")
     }
 }
 
@@ -157,7 +161,7 @@ private fun Method.loadsString(string: String) =
     code().any { (it as? ReferenceInstruction)?.reference.let { ref -> ref is StringReference && ref.string == string } }
 
 /** The field as smali names it, `Lowner;->name:Ltype;`. */
-private fun FieldReference.smali() = "$definingClass->$name:$type"
+internal fun FieldReference.smali() = "$definingClass->$name:$type"
 
 /** The first register a call passes, in either invoke form. */
 private fun Instruction.firstArgument(): Int = when (this) {
@@ -166,14 +170,14 @@ private fun Instruction.firstArgument(): Int = when (this) {
     else -> throw PatchException("$opcode is not a call")
 }
 
-private fun Instruction.methodCall(): MethodReference? =
+internal fun Instruction.methodCall(): MethodReference? =
     if (opcode.referenceType == ReferenceType.METHOD) {
         (this as ReferenceInstruction).reference as MethodReference
     } else {
         null
     }
 
-private fun MethodReference.descriptor() = "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
+internal fun MethodReference.descriptor() = "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
 
 private fun findFeedUnitClass(): String {
     val takers = mutableListOf<Method>()

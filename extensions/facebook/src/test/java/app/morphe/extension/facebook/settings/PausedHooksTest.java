@@ -85,6 +85,7 @@ import app.morphe.extension.facebook.download.PhotoMenuItemForTests;
 import app.morphe.extension.facebook.download.PhotoSave;
 import app.morphe.extension.facebook.download.PlayerSourcesForTests;
 import app.morphe.extension.facebook.download.PostActionButtonsForTests;
+import app.morphe.extension.facebook.download.ReactorPictures;
 import app.morphe.extension.facebook.download.ReelCaptionForTests;
 import app.morphe.extension.facebook.download.ReelDownload;
 import app.morphe.extension.facebook.download.SaveRulesForTests;
@@ -117,6 +118,7 @@ import app.morphe.extension.facebook.feed.NotificationFooter;
 import app.morphe.extension.facebook.feed.PostDates;
 import app.morphe.extension.facebook.feed.PostPrompts;
 import app.morphe.extension.facebook.feed.LikeButtonFaces;
+import app.morphe.extension.facebook.feed.ReactionsLeftOut;
 import app.morphe.extension.facebook.feed.AskBeforeLike;
 import app.morphe.extension.facebook.feed.ProfilePictures;
 import app.morphe.extension.facebook.feed.FriendsTabSuggestionsForTests;
@@ -230,6 +232,7 @@ import app.morphe.extension.facebook.stories.StorySeenForTests;
 import app.morphe.extension.facebook.stories.StoryMusic;
 import app.morphe.extension.facebook.stories.StoryUpload;
 import app.morphe.extension.facebook.stories.SuggestedStoriesForTests;
+import app.morphe.extension.facebook.theme.AccentColor;
 import app.morphe.extension.facebook.theme.AmoledTheme;
 import app.morphe.extension.facebook.theme.DarkMode;
 import app.morphe.extension.facebook.theme.FeedGapsForTests;
@@ -263,6 +266,9 @@ public class PausedHooksTest {
 
     /** Stands in for the showcase story type enum: only the constant names matter to the rule. */
     enum ShowcaseStoryType { SHOWCASE_SHORT_VIDEO }
+
+    /** Stands in for Facebook's icon enum: only the constant names matter to Classic search icon. */
+    enum TabIcon { GEN_AI_MAGNIFYING_GLASS, MAGNIFYING_GLASS }
 
     /** Stands in for Facebook's font family enum: only the constant's name matters to the swap. */
     enum FontFamily { OPTIMISTIC_TEXT_APP_BOLD }
@@ -355,6 +361,9 @@ public class PausedHooksTest {
     /** Stands in for Facebook's enum of share sheet items, named the same way. */
     private enum ShareItem { SHARE_NOW, SHARE_TO_HATCH, SHARE_TO_THREADS }
 
+    /** Stands in for Facebook's enum of Facebook Plus entry points, named the same way. */
+    private enum PlusEntry { FB_STORY_TRAY_LONG_PRESS_SHEET_UPSELL }
+
     /** Stands in for Facebook's Forum interstitial, which hands out its activity as androidx's Fragment does. */
     public static final class ForumScreen {
         private final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -389,7 +398,7 @@ public class PausedHooksTest {
     private enum SidebarIcon { LIKE, BOOKMARK, APP_WHATSAPP }
 
     /** Stands in for FDS's colour token enum: the theme goes by the constant's name. */
-    private enum Surface { CARD_BACKGROUND }
+    private enum Surface { CARD_BACKGROUND, VERIFIED_BADGE }
 
     /** Stands in for Facebook's story navigation reasons, which the last-card tap goes by. */
     private enum NavigationReason { TAP_FORWARD }
@@ -446,6 +455,11 @@ public class PausedHooksTest {
         probes.put(Settings.TAKE_BREAKS, app.morphe.extension.facebook.misc.BreakTimerForTests::aBreakCovers);
         // That break's cover offers 5 more minutes.
         probes.put(Settings.BREAK_SNOOZE, app.morphe.extension.facebook.misc.BreakTimerForTests::aBreakOffersASnooze);
+        // The last minutes before that break turn the feed gray.
+        probes.put(Settings.BREAK_FADE, app.morphe.extension.facebook.misc.BreakTimerForTests::aBreakFades);
+        // A day whose time is used up, and an hour of the night hours, put the cover over a feed.
+        probes.put(Settings.BREAK_DAILY, app.morphe.extension.facebook.misc.BreakTimerForTests::aUsedUpDayCovers);
+        probes.put(Settings.BREAK_NIGHT, app.morphe.extension.facebook.misc.BreakTimerForTests::aNightCovers);
         // The pictures on Facebook's Blocking page go.
         probes.put(Settings.HIDE_BLOCKED_LIST_PICTURES,
                 app.morphe.extension.facebook.misc.BlockedListPicturesTest::aBlockingPageHides);
@@ -536,6 +550,8 @@ public class PausedHooksTest {
                 FriendsTabSuggestionsForTests::dropsTheSuggestions,
                 // A post opened from a notification is asked for without its list of more posts.
                 () -> !NotificationFooter.show(true),
+                // And its comments are drawn without that list when the comments bring it.
+                () -> !NotificationFooter.drawn(true),
                 // The end of the feed is built without its Find friends card.
                 () -> FindFriendsCard.unit("card") == null,
                 // The bottom of Home says Hush hid the suggestions after it.
@@ -674,8 +690,25 @@ public class PausedHooksTest {
                         Settings.HIDE_POST_REACTIONS.save(true);
                     }
                 },
-                // So is the count beside a post's faces.
-                () -> PostPrompts.reactionCount("56") == null,
+                // Only the bling bar's reaction segments go, its comment and share counts staying (#721).
+                () -> PostPrompts.blingBarSegment(0b111, 0),
+                // A button's number reads short (#721).
+                () -> !"43,878".equals(PostPrompts.postCountNumber(43878, "43,878")),
+                // So is the count beside a post's faces, which Keep the reaction count would keep (#721).
+                () -> countHidden(() -> PostPrompts.reactionCount("56") == null),
+                // And the count under a post card in search results.
+                () -> countHidden(() -> PostPrompts.searchReactionCount("13") == null),
+                // Keep the reaction count keeps it, the faces still going (#721).
+                () -> PostPrompts.blingBarSegment(0b111 | (0b100 << 16), 0) && !PostPrompts.blingBarSegment(0b111 | (0b100 << 16), 2),
+                // A reaction picked in Reactions to leave out of previews is left out of them (#721).
+                () -> {
+                    Settings.PREVIEW_LEFT_OUT_REACTIONS.save("haha");
+                    try {
+                        return ReactionsLeftOut.leaveOut(new Object(), "115940658764963");
+                    } finally {
+                        Settings.PREVIEW_LEFT_OUT_REACTIONS.save("");
+                    }
+                },
                 // The friend bubbles over a post's media are left out.
                 PostPrompts::hideReactionBubbles,
                 // So is the line naming who reacted.
@@ -688,8 +721,10 @@ public class PausedHooksTest {
                 () -> ProfilePictures.commentPicture("picture") == null,
                 () -> ProfilePictures.reelPictureHidden(false),
                 () -> ProfilePictures.reelGroupPictureCorner() != 0));
-        // A post the store remembers is dropped by the feed guard while the switch is on.
-        probes.put(PatchFamily.SEEN_POSTS, Collections.singletonList(SeenPostsForTests::hidesARememberedPost));
+        // A post the store remembers is dropped by the feed guard while the switch is on, and a reel
+        // on screen a second goes on the list with Count reels you swipe past (#783).
+        probes.put(PatchFamily.SEEN_POSTS, Arrays.asList(SeenPostsForTests::hidesARememberedPost,
+                SeenPostsForTests::countsAReelSwipedPast));
         // The pill socket's yes for Meta AI's questions is answered as a no, so it draws no row for
         // them, and its default way of drawing a pill drops one typed meta_ai. The call-to-action
         // selector hears Meta AI's question chips don't apply, and the caption deep dive reads as missing.
@@ -833,7 +868,10 @@ public class PausedHooksTest {
         probes.put(PatchFamily.SPONSORED_PROFILE_POSTS,
                 Collections.singletonList(ProfileAdFilterForTests::hidesASponsoredStory));
         // The note bubble over a profile picture is left out of its Bloks children.
-        probes.put(PatchFamily.PROFILE_NOTES, Collections.singletonList(ProfileNotesForTests::hidesANote));
+        // So are Add friend and Follow on a person in search results.
+        probes.put(PatchFamily.PROFILE_NOTES, Arrays.asList(ProfileNotesForTests::hidesANote,
+                () -> app.morphe.extension.facebook.profile.ProfileButtons.searchAddFriend(new Object()) == null,
+                () -> app.morphe.extension.facebook.profile.ProfileButtons.searchFollow(new Object()) == null));
         // Your own profile's count line shows the number you typed.
         probes.put(PatchFamily.LOCAL_PROFILE_COUNTS,
                 Collections.singletonList(app.morphe.extension.facebook.profile.LocalProfileCountsForTests::swapsAFriendsCount));
@@ -849,6 +887,10 @@ public class PausedHooksTest {
                 PostActionButtonsForTests::hidesStars,
                 PostActionButtonsForTests::addsDownload,
                 PostActionButtonsForTests::leavesTheTapOff,
+                // The row's count picker writes Save's count (#721).
+                PostActionButtonsForTests::countsSaves,
+                // A row with Save added keeps its counts before Save's word (#721).
+                PostActionButtonsForTests::keepsCountsBeforeWords,
                 // The Send message bar under a post is told it doesn't apply (#609).
                 () -> SendMessageCta.hidesSendMessage(SendMessageCta.SEND_MESSAGE)));
         // Marketplace's feed query asks to skip its ads, an ads-only query isn't sent, and a search
@@ -939,6 +981,15 @@ public class PausedHooksTest {
                 () -> ReelDeclutter.searchBarPart(new Object()) == null,
                 // A sidebar button's count loses its number only while the patch runs.
                 () -> !"12".equals(ReelDeclutter.countText("12")),
+                // With the numbers kept, a whole one reads short (#721).
+                () -> {
+                    Settings.HIDE_REEL_COUNTS.save(false);
+                    try {
+                        return !"43,878".equals(ReelDeclutter.countText("43,878"));
+                    } finally {
+                        Settings.HIDE_REEL_COUNTS.save(true);
+                    }
+                },
                 // The sidebar's Save button is skipped only while the patch runs.
                 () -> ReelDeclutter.hideSidebarButton(SidebarIcon.BOOKMARK),
                 // The direct WhatsApp button has its own switch in the same type walk.
@@ -993,7 +1044,16 @@ public class PausedHooksTest {
                 // A reel Facebook would fit between black bars fills the screen (#453).
                 ReelFillForTests::fillsAFullScreenReel,
                 // A reel filled taller than its player sits in the middle instead of Facebook's place (#654).
-                ReelFillForTests::centersATallFilledReel));
+                ReelFillForTests::centersATallFilledReel,
+                // With Fill off, a fitted reel under the see-through tab bar goes on the bottom edge (#793).
+                () -> {
+                    Settings.FILL_REELS.save(false);
+                    try {
+                        return ReelFillForTests.setsAFittedReelOnTheBottomEdge();
+                    } finally {
+                        Settings.FILL_REELS.save(true);
+                    }
+                }));
         // A reel that would get the interest prompt is answered as one that doesn't.
         probes.put(PatchFamily.REEL_PROMPTS, Collections.singletonList(() -> !ReelPrompts.keep(true)));
         // The Reels batcher's send of the reels you watched never reaches its executor.
@@ -1207,10 +1267,20 @@ public class PausedHooksTest {
                 () -> ProfileTabHold.held(new View(RuntimeEnvironment.getApplication()), new TimelineTab()),
                 // Facebook's Search tab flag answers yes where the server said no (#706).
                 () -> SearchTab.flag(0),
+                // With Keyboard on a second tap, the tab's screen is made without its keyboard (#721).
+                () -> {
+                    Intent intent = new Intent();
+                    SearchTab.tabIntent(intent);
+                    return intent.hasExtra("hide_keyboard");
+                },
+                // Classic search icon gives the tab the top bar's magnifying glass (#721).
+                () -> SearchTab.icon(TabIcon.GEN_AI_MAGNIFYING_GLASS) != TabIcon.GEN_AI_MAGNIFYING_GLASS,
                 // The newer layout's tab bar goes back to Home first with Menu (#724).
                 ClassicTabsForTests::restoresTheBar,
+                // A Menu button Facebook left nothing to run opens the Menu tab (#724).
+                ClassicTabsForTests::opensMenu,
                 () -> BottomTabBar.override(TriState.NO.ordinal()) == TriState.YES.ordinal(),
-                BottomTabBar::phoneLayout,
+                () -> BottomTabBar.bigScreenLayout() >= 0,
                 TabBarScrollAway::slidesAway,
                 () -> TabBarScrollAway.topBarOffset("app_header_container", -120) == 0,
                 () -> TabBarScrollAway.topBarFade("app_header_container", 1f) == 0f,
@@ -1249,6 +1319,10 @@ public class PausedHooksTest {
                     DarkMode.answer(true);
                     return FeedGapsForTests.drawsTheGap();
                 }));
+        // With an accent picked, the verified mark beside a name takes it too (#721).
+        Settings.ACCENT_COLOR.save(AccentColor.Preset.GREEN);
+        probes.put(PatchFamily.ACCENT_COLOR, Collections.singletonList(
+                () -> AccentColor.fds(0xFF0866FF, Surface.VERIFIED_BADGE) != 0xFF0866FF));
         // Material You: a server colour in dark mode takes the palette's (D#527).
         probes.put(PatchFamily.MATERIAL_YOU_THEME, Collections.singletonList(MaterialYouForTests::recolours));
         // A request for a post's comments that names no order asks for the chosen one, and with
@@ -1294,6 +1368,8 @@ public class PausedHooksTest {
                 CommentBlock::blockIcon,
                 // A reaction list row drops Facebook's shared friending button for its own (#271).
                 () -> ReactorBlock.sharedButton(new Object()) == null,
+                // A reaction list asks for its pictures at a bigger size (#796).
+                () -> !Integer.valueOf(112).equals(ReactorPictures.imageSize(112)),
                 // A post's 3-dot menu gets Block for the one person who posted it (#714).
                 PostBlockForTests::addsARow,
                 () -> CommentSheetOptions.hidesComment(new GraphQLComment("https://s.shopee.vn/9zKs")),
@@ -1405,7 +1481,8 @@ public class PausedHooksTest {
         // Edits' header flag and both shapes of its pill request, the Threads cross-posting
         // onboarding and the share sheet's Threads and Muse items, the Meta Verified sheet and label, an avatar
         // sticker upsell, Imagine's post button, composer capability and Create story tile, and the
-        // other Meta AI post buttons, with the deep dive under a caption, and Forum's offer screen and cards.
+        // other Meta AI post buttons, with the deep dive under a caption, Forum's offer screen and cards, and
+        // Facebook Plus's offer as you hold a story.
         probes.put(PatchFamily.META_UPSELLS, Arrays.asList(
                 () -> !MetaUpsells.editsHeader(true),
                 () -> !MetaUpsells.fetchEditsPill(true),
@@ -1421,7 +1498,8 @@ public class PausedHooksTest {
                 () -> MetaUpsells.hidesImagineCta(MetaUpsells.META_AI_POST_PLUGINS.get(0)),
                 MetaUpsells::hidesDeepDiveBelowCaption,
                 PausedHooksTest::forumOfferSkipped,
-                () -> MetaUpsells.hidesForumCard(new ForumCard())));
+                () -> MetaUpsells.hidesForumCard(new ForumCard()),
+                () -> MetaUpsells.hidesSubscriptionOffer(PlusEntry.FB_STORY_TRAY_LONG_PRESS_SHEET_UPSELL)));
         // The share sheet's footer is built without Send to group, and a new-group entry answers off.
         probes.put(PatchFamily.SHARE_SHEET_ITEMS, Arrays.asList(
                 () -> ShareSheetGroups.sendToGroupButton(new Object()) == null,
@@ -1440,12 +1518,13 @@ public class PausedHooksTest {
                 MetaAiSearchForTests::hidesAnswer,
                 MetaAiSearchForTests::dropsPrompts,
                 MetaAiSearchForTests::stopsSuggestionRoute));
-        // A search Facebook would add to your history is kept out, and off the Recent list.
+        // A search Facebook would add to your history is kept out, and off the Recent list, and a
+        // profile visit isn't logged.
         probes.put(PatchFamily.SEARCH_HISTORY, Arrays.asList(() -> SearchHistory.skipSave(false), () -> {
             Map<Object, Object> recent = new LinkedHashMap<>();
             SearchHistory.keepRecent(recent, "filter", "list");
             return recent.isEmpty();
-        }));
+        }, () -> SearchHistory.keepVisitOut("profile_engagement")));
         // The Posted date filter keeps its list of years.
         probes.put(PatchFamily.SEARCH_DATE_RANGE, Arrays.asList(
                 () -> SearchDateRange.kind(new SearchDateRangeTest.Filter("rp_creation_time"),
@@ -1471,9 +1550,11 @@ public class PausedHooksTest {
         // A group with no order of its own remembered is given the chosen one.
         probes.put(PatchFamily.DEFAULT_GROUP_ORDER,
                 Collections.singletonList(DefaultGroupOrderForTests::opensAGroupInTheChosenOrder));
-        // A page of search results gets its groups in member order.
-        probes.put(PatchFamily.GROUP_SEARCH_ORDER,
-                Collections.singletonList(app.morphe.extension.facebook.search.GroupSearchOrderForTests::sortsAPage));
+        // A page of search results gets its groups in member order, and a later page's groups go in
+        // among the rows not yet on screen.
+        probes.put(PatchFamily.GROUP_SEARCH_ORDER, Arrays.asList(
+                app.morphe.extension.facebook.search.GroupSearchOrderForTests::sortsAPage,
+                app.morphe.extension.facebook.search.GroupSearchOrderForTests::sortsAcrossPages));
         // XAnalytics' upload and uploader resume are skipped, and the Papaya job finishes unrun.
         probes.put(PatchFamily.ANALYTICS_UPLOADS, Arrays.asList(
                 AnalyticsUploads::holdXAnalyticsUpload,
@@ -1527,7 +1608,7 @@ public class PausedHooksTest {
         // bar's thumb is held as a tap to seek, the next reel's bar starts over, a bar still in
         // Facebook's thin look takes the kept look, and the bar's seek on a live video goes through.
         probes.put(PatchFamily.PROGRESS_BAR, Arrays.asList(ProgressBar::keepsReelBar, ProgressBar::keepsControls,
-                ProgressBar::liftsFooter, PausedHooksTest::givesAPlayingCaptionRoom, ProgressBar::noFadedBar,
+                PausedHooksTest::liftsACaptionOverTheTime, PausedHooksTest::givesAPlayingCaptionRoom, ProgressBar::noFadedBar,
                 PausedHooksTest::holdsATapOnTheBar,
                 PausedHooksTest::startsTheNextReelOver, PausedHooksTest::givesAThinBarTheKeptLook,
                 PausedHooksTest::letsALiveSeekThrough, ProgressBarForTests::rewindsForTheBarsSeek,
@@ -1642,6 +1723,26 @@ public class PausedHooksTest {
 
     /** Stands in for Facebook's footer status enum: the hook goes by the value's name. */
     private enum FooterStatus { HIDDEN }
+
+    /** A post's reaction count probe with Keep the reaction count off, which leaves the count where it was (#721). */
+    private static boolean countHidden(java.util.function.BooleanSupplier probe) {
+        Settings.KEEP_REACTION_COUNT.save(false);
+        try {
+            return probe.getAsBoolean();
+        } finally {
+            Settings.KEEP_REACTION_COUNT.save(true);
+        }
+    }
+
+    /** A playing reel's caption kept over the time above the bar: with the time beside the bar there's no row to keep (#729). */
+    private static boolean liftsACaptionOverTheTime() {
+        Settings.KEEP_PROGRESS_BAR_TIME_BESIDE.save(false);
+        try {
+            return ProgressBar.liftsFooter();
+        } finally {
+            Settings.KEEP_PROGRESS_BAR_TIME_BESIDE.save(true);
+        }
+    }
 
     /** A playing reel's footer column with Show a reel's time off, where Facebook adds no lift. */
     private static boolean givesAPlayingCaptionRoom() {

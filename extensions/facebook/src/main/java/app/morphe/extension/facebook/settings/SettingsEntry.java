@@ -46,6 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import app.morphe.extension.shared.L10n;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.diagnostics.HookStatus;
 import app.morphe.extension.shared.settings.BooleanSetting;
 import app.morphe.extension.shared.settings.HushfacebookPause;
 import app.morphe.extension.shared.settings.preference.ReopenSettingsAfterRestart;
@@ -87,6 +88,7 @@ import app.morphe.extension.facebook.navigation.ReelsTabBarHidden;
 import app.morphe.extension.facebook.navigation.TabSlide;
 import app.morphe.extension.facebook.navigation.TranslucentBars;
 import app.morphe.extension.facebook.notifications.PushDiagnostics;
+import app.morphe.extension.facebook.profile.OldPostsCleanup;
 import app.morphe.extension.facebook.reels.BurnInGuard;
 import app.morphe.extension.facebook.reels.FeedVideoAlone;
 import app.morphe.extension.facebook.reels.GrayReels;
@@ -146,6 +148,8 @@ public final class SettingsEntry {
     private static WeakReference<Activity> host;
     private static final Map<Activity, WeakReference<SettingsDialog>> opening = new WeakHashMap<>();
     private static volatile boolean closedByUser;
+    /** A look at whether the screen is showing failed once, and said so. */
+    private static boolean showingLookFailed;
     /** The long label last pushed, or found already on the shortcut, in this process. */
     private static volatile String publishedLabel;
     /** How long after a launcher change the shortcuts go back, so Android has disabled the old ones first. */
@@ -253,7 +257,8 @@ public final class SettingsEntry {
             if (tabBarForced != null ? tabBarForced : SettingsStatus.bottomTabBar()) {
                 TranslucentBars.watch(context);
                 HiddenStatusBar.watch(context);
-                // Center the feed on big screens (#531): each main screen's lists as it lays out.
+                // Center the feed on big screens (#531): each main screen's lists as it lays out, and
+                // Tablet layout's pages moved clear of its tab rail.
                 CenteredFeed.watch(context);
                 // Keep the tab bar in groups (#503): each group's page as it comes to the front.
                 GroupTabBar.watch(context);
@@ -276,6 +281,8 @@ public final class SettingsEntry {
             }
             // An Audience Network component an earlier install turned on goes back off (#168).
             if (SettingsStatus.audienceNetwork()) AudienceNetwork.keepOff(context);
+            // Delete old posts on a schedule (#635): the screens started, so a run waits for Facebook in front.
+            if (SettingsStatus.deleteOwnPosts()) OldPostsCleanup.watch(context);
             // Last, so nothing above waits on it. The open itself waits for the first screen to resume.
             // A settings restart starts like a tap on the icon, and opens without the opening pause.
             if (ReopenSettingsAfterRestart.reopenIfPending(SettingsEntry::reopenOn)) OpeningPause.restarted();
@@ -289,6 +296,7 @@ public final class SettingsEntry {
         IconDensity.onFacebookStart(context);
         SaveLeftovers.sweepAfterStart(context);
         ResumePlayback.onFacebookStart();
+        BackupFile.onFacebookStart();
         publishShortcut(context);
     }
 
@@ -668,6 +676,7 @@ public final class SettingsEntry {
      * Facebook's listener.
      */
     public static void setLogoTouchListener(View logo, View.OnTouchListener facebooks) {
+        HookStatus.screenForm(FamilyNames.SCREEN_TOP_BAR_LOGO, facebooks == null ? LOGO_PICTURE : LOGO_OWN_PRESS);
         View.OnTouchListener listener = facebooks;
         if (facebooks == null) {
             try {
@@ -698,6 +707,7 @@ public final class SettingsEntry {
     public static void setLogoWithoutTap(View logo, int importance) {
         // Facebook's own call.
         logo.setImportantForAccessibility(importance);
+        HookStatus.screenForm(FamilyNames.SCREEN_TOP_BAR_LOGO, LOGO_NO_TAP);
         try {
             logo.setEnabled(true);
             logo.setOnTouchListener(new LogoPress(true));
@@ -717,6 +727,8 @@ public final class SettingsEntry {
      * decides, read on every touch. Anything that goes wrong leaves the bar as Facebook built it.
      */
     public static void watchTitleBar(View bar) {
+        // A bar with no logo built over it yet: unknown until one is, or until its name is touched.
+        HookStatus.screenForm(FamilyNames.SCREEN_TOP_BAR_LOGO, null);
         try {
             bar.setOnTouchListener(new LogoPress(false, true));
             Logger.printInfo(() -> "Settings entry: a long press on a tab's title bar opens the settings");
@@ -724,6 +736,12 @@ public final class SettingsEntry {
             Logger.printException(() -> "Settings entry: could not watch a title bar", failure);
         }
     }
+
+    /** The words the report's SCREEN FORMS SEEN gives each top bar logo (#691). */
+    static final String LOGO_PICTURE = "picture";
+    static final String LOGO_OWN_PRESS = "picture with its own press";
+    static final String LOGO_NO_TAP = "picture without a tap";
+    static final String LOGO_LETTERS = "letters";
 
     /** The hold being timed on each title bar whose title takes the touch itself, by bar. */
     private static final Map<View, LogoPress> TITLE_HOLDS = new WeakHashMap<>();
@@ -746,6 +764,7 @@ public final class SettingsEntry {
                     TITLE_HOLDS.remove(bar);
                     return;
                 }
+                HookStatus.screenForm(FamilyNames.SCREEN_TOP_BAR_LOGO, LOGO_LETTERS);
                 if (hold == null) TITLE_HOLDS.put(bar, hold = new LogoPress(false, true, true));
             }
             if (hold != null) hold.onTouch(bar, event);
@@ -1219,6 +1238,27 @@ public final class SettingsEntry {
         if (openPending) return true;
         WeakReference<Activity> shownOver = host;
         return shownOver != null && shownOver.get() == activity;
+    }
+
+    /**
+     * Whether the screen is up over [activity] now: its dialog added to that screen and showing.
+     * Take breaks counts none of the time spent in it. False on any failure, said once, so the
+     * count goes on as it did.
+     */
+    @SuppressWarnings("deprecation") // Framework fragments are what the shared preference code builds on.
+    public static boolean showingOver(Activity activity) {
+        try {
+            Fragment shown = activity.getFragmentManager().findFragmentByTag(DIALOG_TAG);
+            if (!(shown instanceof SettingsDialog) || !shown.isAdded()) return false;
+            android.app.Dialog dialog = ((SettingsDialog) shown).getDialog();
+            return dialog != null && dialog.isShowing();
+        } catch (Throwable failure) {
+            if (!showingLookFailed) {
+                showingLookFailed = true;
+                Logger.printException(() -> "Could not tell whether the Hushfacebook settings are showing", failure);
+            }
+            return false;
+        }
     }
 
     /** Called by the screen when the person closes it, so it isn't reopened. */

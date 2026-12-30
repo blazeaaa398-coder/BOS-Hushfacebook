@@ -70,6 +70,32 @@ public class PreSearchSectionsTest {
         }
     }
 
+    /** Stands in for the interface 591's rows share: a tree answers it, and so does the wrapper. */
+    public interface Row {
+        Object module();
+
+        String modules();
+    }
+
+    /** Stands in for 591's wrapped row (#774): the interface's accessors, no type name and no keyed readers. */
+    static final class Wrapped implements Row {
+        private final String modules;
+
+        Wrapped(String modules) {
+            this.modules = modules;
+        }
+
+        @Override
+        public Object module() {
+            return this;
+        }
+
+        @Override
+        public String modules() {
+            return modules;
+        }
+    }
+
     @Before
     public void prepare() {
         PreSearchSections.forget();
@@ -128,6 +154,23 @@ public class PreSearchSectionsTest {
         assertTrue(line, line.contains(PreSearchSections.HIDDEN + " 2"));
         // Debug logging still names the row Facebook would have drawn.
         assertTrue(log(), log().contains("node=" + PreSearchSections.NULL_STATE_NODE + " module=NativeTemplateView rendered_modules="
+                + PreSearchSections.FOR_YOU_MODULE));
+    }
+
+    @Test
+    public void aWrappedRowIsHiddenByTheModulesItsInterfaceNames() {
+        Wrapped forYou = new Wrapped("SEARCH_HEADER, " + PreSearchSections.FOR_YOU_MODULE);
+        Wrapped people = new Wrapped(PreSearchSections.PEOPLE_YOU_MAY_KNOW_MODULE);
+        Wrapped recent = new Wrapped("RECENT_SEARCHES");
+        assertSame("off keeps it", forYou, PreSearchSections.headNode(forYou));
+        Settings.HIDE_SEARCH_FOR_YOU.save(true);
+        assertNull(PreSearchSections.headNode(forYou));
+        assertSame("People you may know has its own switch", people, PreSearchSections.node(people));
+        Settings.HIDE_SEARCH_PEOPLE_YOU_MAY_KNOW.save(true);
+        assertNull(PreSearchSections.node(people));
+        assertSame(recent, PreSearchSections.node(recent));
+        assertTrue(statusLine(), statusLine().contains(PreSearchSections.HIDDEN_PEOPLE + " 1"));
+        assertTrue(log(), log().contains("node=" + PreSearchSections.LIGHT_NODE + " rendered_modules=SEARCH_HEADER,"
                 + PreSearchSections.FOR_YOU_MODULE));
     }
 
@@ -696,5 +739,24 @@ public class PreSearchSectionsTest {
         assertEquals("other", PreSearchSections.name(""));
         assertEquals("other", PreSearchSections.name("Caf" + (char) 0xe9));
         assertEquals("unreadable", PreSearchSections.name(null));
+    }
+
+    /** #774: the form of the search screen this account got, in the words the report uses. */
+    @Test
+    public void theReportSaysWhichFormOfTheSearchScreenThisAccountGot() {
+        HookStatus.forgetScreenForms();
+        try {
+            BaseSettings.DEBUG.save(false);
+            PreSearchSections.node(new Object());
+            assertEquals("unknown", HookStatus.screenForms(FamilyNames.SCREEN_SEARCH));
+            PreSearchSections.headNode(new Wrapped("RECENT_SEARCHES"));
+            assertEquals("wrapped rows", HookStatus.screenForms(FamilyNames.SCREEN_SEARCH));
+            PreSearchSections.entry(forYou(), new Tree("NativeTemplateView", true, null));
+            PreSearchSections.serverPage(false);
+            PreSearchSections.serverPage(true);
+            assertEquals("wrapped rows, typed rows, server page", HookStatus.screenForms(FamilyNames.SCREEN_SEARCH));
+        } finally {
+            HookStatus.forgetScreenForms();
+        }
     }
 }

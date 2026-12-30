@@ -33,7 +33,7 @@
       "upstream": "https://github.com/SysAdminDoc/hushfeed",
       "commit": "92679641a7a20fb1b62794f83653f948ccc15252",
       "license": "GPL-3.0-only",
-      "changes": "Hushfeed's release of the resource table ARSCLib's style footer keeps, made internal and called from the resource bodies in PatchBodies.kt rather than from each patch, with the small-heap limit of patcher 2.9.1 in its notes."
+      "changes": "Hushfeed's release of the resource table ARSCLib's style footer keeps, made internal and called from the resource bodies in PatchBodies.kt rather than from each patch, with the small-heap limit of patcher 2.9.2 in its notes."
     },
     {
       "paths": ["patches/src/main/kotlin/app/morphe/util/ReadOnlyMethods.kt"],
@@ -41,7 +41,7 @@
       "upstream": "https://github.com/SysAdminDoc/hushfeed",
       "commit": "0fec701a2e4a5505443c725e96f34b530547c3ce",
       "license": "GPL-3.0-only",
-      "changes": "Hushfeed's read-only view of a mutable method, unchanged but for its notes, which name patchers 2.2.0 to 2.9.1."
+      "changes": "Hushfeed's read-only view of a mutable method, unchanged but for its notes, which name patchers 2.2.0 to 2.9.2."
     },
     {
       "paths": ["patches/src/main/kotlin/app/morphe/patches/facebook/shared/MobileConfigReads.kt"],
@@ -202,6 +202,18 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook from Facebook 582 (#38): finds the photo a music photo Story was made from in the story card's media model and gives the story menu its Save photo item."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/settings/TextLink.java"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "via": [
+        "https://github.com/SysAdminDoc/HushGram"
+      ],
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook's 2026-12-28 settings redesign from the link helpers of the page header it replaced, which followed HushGram's settings template: a text button in the heading colour with a rounded focus ring, used by the risk notice's buttons and Undo."
     },
     {
       "paths": [
@@ -464,7 +476,16 @@
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook, for issue #683: Sort group search results. Each page of search results goes through the shared page hook, and its group results are put in member order, biggest first, among the places group results held. The count is read from the line under the group's name in any of the 16 languages Hushfacebook speaks, and a group whose line shows none keeps its place. A group the server draws as a native template, as every group on Facebook 590's Groups tab is, is read from the strings of its template's text."
+      "changes": "Written for Hushfacebook, for issue #683: Sort group search results. Each page of search results goes through the shared page hook, and its group results are put in member order, biggest first, among the places group results held. For issue #715, a later page's groups also go in order among the rows of Facebook's results list not yet on screen. The count is read from the line under the group's name in any of the 16 languages Hushfacebook speaks, and a group whose line shows none keeps its place. A group the server draws as a native template, as every group on Facebook 590's Groups tab is, is read from the strings of its template's text."
+    },
+    {
+      "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebook/search/grouporder/ResultsList.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook, for issue #715: Biggest groups first across pages. It finds Facebook's one list of search results for a search, the method that adds each page's modules to its end and the list's viewport callback, and puts GroupSearchOrder's two hooks there: the callback hands over the last row on screen, and the list goes to the extension right after each page is added, so a later page's groups go in member order among the rows not yet on screen."
     },
     {
       "paths": [
@@ -625,6 +646,7 @@
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableIn.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableIt.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableKo.java",
+        "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTablePl.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTablePt_rBR.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableRu.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableTh.java",
@@ -699,7 +721,7 @@
       "commit": "bb6775bf5f81ea821a078632305ece87bb328f30",
       "via": [],
       "license": "GPL-3.0-only",
-      "changes": "Ported from HushGram's settings header: the centred launcher icon, the name in the gradient title and the version line, at HushGram's sizes. HushGram's is a row of its list; here the three parts go straight into the settings screen's collapsing column over the list, the gradient is Facebook's blues lifted to 7:1 on the page, the icon is Hushfacebook's logo from the drawable SettingsLogo.kt adds (then the launcher icon, then the patched mark in the heading colour), and the version line names Facebook."
+      "changes": "Ported from HushGram's settings header, now only its logo: since the 2026-12-28 redesign the logo sits at 26 dp beside the name in the pinned bar, with no centred header row, gradient title or version line. The icon is Hushfacebook's logo from the drawable SettingsLogo.kt adds (then the launcher icon, then the patched mark in the heading colour)."
     },
     {
       "paths": [
@@ -970,7 +992,7 @@
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook: the tab Facebook opens on. The patch checks that Facebook 577 and 580 still pick the main screen's start tab from an intent's target_tab_id, by the one method that answers a tab id from that extra, and puts the extension first in the onCreate the main screen inherits. For a start from the launcher icon with nothing to restore, the extension hands the screen a copy of its intent asking for the chosen tab's id, the id each kept TabTag subclass hands TabTag, and leaves links, notifications, shortcuts and restored screens alone. Marketplace only is written here too: it asks the extension right after Facebook's hidden-tab set answers for each configured tab, in the one static method that builds the tab bar's shown tabs from NavigationConfig's list, so Home, Video, Friends, Feeds, Groups, Gaming and Events go the way a tab hidden in Facebook's own editor does. Hide the Reels tab is written here too: it shares that one call, a tab bar filter both patches depend on, and drops only WatchTab, the one TabTag class 577 and 580 keep for the tab accounts call Reels or Video, leaving a tab Facebook's own set already hides to Facebook. A start sent to the hidden tab asks for Home instead. Tab bar at the bottom is written here too: in 577 and 580 a static field set from fb4a_bottom_tabs_override_enabled holds the key of Facebook's own override of where the tab bar goes, and each method that reads it from FbSharedPreferences as a TriState and takes its ordinal gets a call right after the ordinal, which answers YES's ordinal while the switch is on. A load of the key that goes into anything else, Facebook's tab menu writing it, is left alone. No read, a read that answers no TriState or takes no ordinal right away, or a jump to the instruction after the ordinal stops patching with a message. See-through bars is written here too, with no hook of its own: Facebook's main screen, found by its manifest name as it resumes, has its top bar and tab bar found by the classes Redex keeps (NavigationBar and TabBarContainerLayout), and as each frame draws the alpha of each background that spans a bar is scaled and later given back. On Android 12 and newer the view under each bar records the part the bar covers into a RenderNode and draws it blurred in its overlay."
+      "changes": "Written for Hushfacebook: the tab Facebook opens on. The patch checks that Facebook 577 and 580 still pick the main screen's start tab from an intent's target_tab_id, by the one method that answers a tab id from that extra, and puts the extension first in the onCreate the main screen inherits. For a start from the launcher icon with nothing to restore, the extension hands the screen a copy of its intent asking for the chosen tab's id, the id each kept TabTag subclass hands TabTag, and leaves links, notifications, shortcuts and restored screens alone. Marketplace only is written here too: it asks the extension right after Facebook's hidden-tab set answers for each configured tab, in the one static method that builds the tab bar's shown tabs from NavigationConfig's list, so Home, Video, Friends, Feeds, Groups, Gaming and Events go the way a tab hidden in Facebook's own editor does. Hide the Reels tab is written here too: it shares that one call, a tab bar filter both patches depend on, and drops only WatchTab, the one TabTag class 577 and 580 keep for the tab accounts call Reels or Video, leaving a tab Facebook's own set already hides to Facebook. A start sent to the hidden tab asks for Home instead. Tab bar at the bottom is written here too: in 577 and 580 a static field set from fb4a_bottom_tabs_override_enabled holds the key of Facebook's own override of where the tab bar goes, and each method that reads it from FbSharedPreferences as a TriState and takes its ordinal gets a call right after the ordinal, which answers YES's ordinal while the switch is on. A load of the key that goes into anything else, Facebook's tab menu writing it, is left alone. No read, a read that answers no TriState or takes no ordinal right away, or a jump to the instruction after the ordinal stops patching with a message. See-through bars is written here too, with no hook of its own: Facebook's main screen, found by its manifest name as it resumes, has its top bar and tab bar found by the classes Redex keeps (NavigationBar and TabBarContainerLayout), and as each frame draws the alpha of each background that spans a bar is scaled and later given back. On Android 12 and newer the view under each bar records the part the bar covers into a RenderNode and draws it blurred in its overlay. Tablet layout on big screens is written here too, after DucAnh1053's fork of this project (commit 3bbecaa6c), which answers Facebook's big-screen layout gate three ways: the extension answers 0 for the phone layout, 1 for Facebook's own tablet layout and -1 to leave the answer to Facebook, and the hook returns its answer only when it isn't negative."
     },
     {
       "paths": [
@@ -1061,7 +1083,16 @@
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook: deleting your own posts by hand from a reviewed list. In Facebook 589 and 590 the Activity log is a React Native screen, so the list comes from your own profile's timeline: the timeline story component Hide sponsored profile posts finds hands each story it draws to the extension first, which keeps the ones whose first actor is the signed-in account, read with getString, getTree and the field names' hashCodes. A post's Delete in its own menu runs one helper class made from nothing, whose delete takes the kept DeleteStoryMethod$Params and an FbUserSession and names itself DeleteStoryHelper; the patch fills the extension's stubs with that helper, a Context-to-session lookup, and nothing else. The extension builds the parameters from a Parcel in the order their Parcel constructor reads them (legacy API post id, story id, LOCAL_AND_SERVER), sends one delete every 3 seconds on its own thread, stops at a per-day count kept on the phone, and touches nothing outside the list you reviewed."
+      "changes": "Written for Hushfacebook: deleting your own posts by hand from a reviewed list. In Facebook 589 and 590 the Activity log is a React Native screen, so the list comes from your own profile's timeline: the timeline story component Hide sponsored profile posts finds hands each story it draws to the extension first, which keeps the ones whose first actor is the signed-in account, read with getString, getTree and the field names' hashCodes. A post's Delete in its own menu runs one helper class made from nothing, whose delete takes the kept DeleteStoryMethod$Params and an FbUserSession and names itself DeleteStoryHelper; the patch fills the extension's stubs with that helper, a Context-to-session lookup, and nothing else. The extension builds the parameters from a Parcel in the order their Parcel constructor reads them (legacy API post id, story id, LOCAL_AND_SERVER), sends one delete every 3 to 6 seconds, drawn again each time, on its own thread, stops at a per-day count kept on the phone, and touches nothing outside the list you reviewed."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/profile/OldPostsCleanup.java"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook: Delete old posts on a schedule, under Delete your posts in bulk and off by default. While it is on, each post or share of yours the profile timeline hook keeps is also written to a private preferences file on the phone, under the account that posted it, as its two ids, its kind and when it was posted, never its words. Once a calendar day per account, 20 seconds after a Facebook screen starts, the remembered posts older than the days set go through the same paced run, daily count and Facebook delete as the reviewed list; before each delete it checks that the schedule is on, Facebook is in front and the signed-in account and the session handed to Facebook are the one the posts were remembered for, and a run started by hand ends it first. Comments and archived stories never join, since Facebook confirms each one. Turning it off ends a run before its next delete and empties the file."
     },
     {
       "paths": [
@@ -1311,12 +1342,16 @@
     {
       "paths": [
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/profile/ProfileButtons.java",
-        "patches/src/main/kotlin/app/morphe/patches/facebook/profile/ProfileButtonAttributes.kt"
+        "patches/src/main/kotlin/app/morphe/patches/facebook/profile/ProfileButtonAttributes.kt",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/profile/SearchRowButtons.kt",
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/profile/TemplateButtons.java",
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/profile/TemplateNode.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/profile/SearchTemplateButtons.kt"
       ],
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook for issue #564: three switches leave the Message, Add friend and Follow buttons out of the top of profiles and Pages. In Facebook 588 that header is server Bloks, and each button's script runs the profile action handler on a GraphQL attribute the Bloks parser hands the layout by name. The patch hooks the one static method holding the Unsupported GQL attribute with type and FbBloksGraphQLParser strings, which builds that name to attribute map, so the extension reads each attribute's profile_action type and, for FRIEND, the entity's friendship_status the way the handler does. The Bloks child lists Hide profile notes already filters then leave out a node whose own scripts name only actions a switch hides: MESSAGE and MESSAGE_PAGE, FOLLOWING_STATUS, and FRIEND only while CAN_REQUEST. LIKE and every other type stay."
+      "changes": "Written for Hushfacebook for issue #564: three switches leave the Message, Add friend and Follow buttons out of the top of profiles and Pages. In Facebook 588 that header is server Bloks, and each button's script runs the profile action handler on a GraphQL attribute the Bloks parser hands the layout by name. The patch hooks the one static method holding the Unsupported GQL attribute with type and FbBloksGraphQLParser strings, which builds that name to attribute map, so the extension reads each attribute's profile_action type and, for FRIEND, the entity's friendship_status the way the handler does. The Bloks child lists Hide profile notes already filters then leave out a node whose own scripts name only actions a switch hides: MESSAGE and MESSAGE_PAGE, FOLLOWING_STATUS, and FRIEND only while CAN_REQUEST. LIKE and every other type stay. For issue #778 the Add friend and Follow switches also reach people in search results: in Facebook 591 a person's row there is native, and the one method holding the cta-user-can-follow tag builds its button. The patch hands the button that method builds for the add_button tag, and for the cta-user-can-follow and cta-user-is-following tags, to the extension, which answers null for a switch that is on, the way the row already draws a person with no button. Friends, Requested and Respond stay. Where search results draw people as native templates (all of them in 589, some in 591), the patch reads which template types the friend request, follow and unfollow actions have, since they change with every build: the method throwing Style %s is either unknown or not an action names the registry interface and the type getter, the registry's switch on the type lists every action, the action base class's branch logging NTMutationFriendRequestSendAction or running actor_subscribe names those classes and a subclass running actor_unsubscribe names Following, and each class is followed back through its factory and static DI binding to the registry case asking for it. The extension's TemplateButtons gets those types, each node class an interface answering its type, and the same child lists leave out a node whose tap runs one of them."
     },
     {
       "paths": [
@@ -1344,6 +1379,24 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook: the reaction preview on comments. Comments draw the same facepile drawable as posts, so the patch marks the FDSInlineReactions component a comment builds (found by the kept strings FDSComment and inline_reaction_transition_key) and copies that mark onto the drawable the one paired method makes from it, letting the drawable's draw ask the comment switch instead of the post switch."
+    },
+    {
+      "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/postprompts/ReactionsLeftOut.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #721: reactions left out of the reaction previews. PillsBlingBarView (a kept class name) hands a feedback's top reactions to its token pile drawable, and the class it asks has the loops every preview takes its faces from: each reads a top reaction's count by its key, turns the reaction's id into Facebook's reaction type and skips the type that stands for no reaction. The patch adds helpers that ask the extension about each type and hand the loop the no-reaction type for one left out, give an emptied list back its first left-out reaction so the row keeps its count and tap, and tag each face the type's face getter makes with its id, and has the token pile's draw ask the extension first thing, returning before it paints when every face it holds is left out."
+    },
+    {
+      "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/postprompts/ReactionFaceSize.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #721: bigger reaction faces. Each of the two drawables that hold a reaction preview's faces works out one pixel size and sets every face and its own height from it: the facepile the FDSInlineReactions component's static factory builds, which turns the size it's handed into pixels with the first of its two long-to-int calls, and the token pile PillsBlingBarView hands its top reactions to, which reads the size with its constructor's first getDimensionPixelSize into the field its intrinsic height answers. The patch hands each size to the extension right after Facebook works it out, so the faces are laid out at the size the setting picks. The extension scales it by the share typed in the Reaction face size row and leaves Facebook's size alone while the row is blank, while paused or before the settings are ready."
     },
     {
       "paths": [
@@ -1976,6 +2029,15 @@
     },
     {
       "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/misc/BreakFade.java"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook: Fade before a break, Take breaks' gradual friction. Over the last 5 minutes before a break the browsing screen in front turns gray a step a minute, through a saturation filter on a hardware layer over its content view, and a drag on it moves the page less, through a wrapper in front of its window's touches that scales each drag about where it started. Both are given back when the cover comes, a break or snooze is under way, or the switch goes off."
+    },
+    {
+      "paths": [
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/misc/BlockedListPictures.java"
       ],
       "origin": "original",
@@ -2066,7 +2128,7 @@
       "upstream": "https://github.com/SysAdminDoc/HushMessenger",
       "commit": "71a9b696aec15db5b960143afcd9f007b118babd",
       "via": [
-        "https://github.com/rushiranpise/morphe-patches"
+        "https://github.com/rushiforai/morphe-patches"
       ],
       "license": "GPL-3.0-only",
       "changes": "HushMessenger's clone install moved to Facebook. The manifest rename and the two options are Messenger's: permissions, provider authorities, task affinities, push categories, meta-data values and the queries entries that name the app follow the new package, with the same reserved names and checks. Facebook's own process affinities (an empty one and the ':' ones) are left alone, the label goes through Hushfacebook's App name string, and the one check that compares a launched component's package with Facebook's name is handed the running package through OwnAuthorities so the copy's own screens open. Recents labels are hooked so a task shows the copy's name, the patch marks itself in SettingsStatus, and Messenger's backup, attachment and dedup sites are left to the shared package rename Hushfacebook already applies."
@@ -2156,6 +2218,20 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook, based on PR #634 by Anon-Exploiter: Long press to copy feed photos. Each resumed screen's Window.Callback is wrapped once (and the screen in front when the switch comes on), as BurnInGuard does, to time a finger held still past the long-press time, since Litho never hands a feed photo's view a long click. A press Hold a feed photo to react or Long press opens comments took, or one on text Facebook's own long press copies, stays Facebook's. On a photo-sized view with no video surface under the finger, a bounded breadth-first walk of the objects behind the view (stopping at views, contexts and handlers, nine references deep) finds the photo's signed fbcdn addresses and takes the biggest size of the one found nearest the view, or Fresco's decoded picture when there's no address. The rest of the press is cancelled for Facebook and a one-item Copy photo menu opens; a tap fetches the photo through Search photo's fetch and puts its PhotoSearchFiles address on the clipboard, which grants the read to the app it's pasted into."
+    },
+    {
+      "paths": ["extensions/facebook/src/main/java/app/morphe/extension/facebook/download/ReactorPictures.java"],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #796: Hold a profile picture to see it bigger on reaction lists. The list's window has its Window.Callback wrapped once, as FeedPhotoCopy does, to time a finger held still; the square drawable under the finger and its signed profile picture address are found by a short walk of the objects behind the row, and the picture opens big in a dialog. The list's query asks for its pictures at a bigger size while the switch is on."
+    },
+    {
+      "paths": ["extensions/facebook/src/main/java/app/morphe/extension/facebook/navigation/RailInset.java"],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook: Tablet layout on big screens keeps the tabs in a rail down the side, and Facebook lays the tabs' pages out under it, the whole width. While the switch is on, the frame holding the tabs' pager, found under the closest FrameLayout it shares with the rail by the class names Redex keeps (TabBarViewPager and TabBarContainerLayout), gets a margin on the rail's side as wide as the part of the rail over it, and a top margin down to the bottom of the top bar (NavigationBar, another kept name) found beside the pages, checked with the centered feed's lists, and gets Facebook's margins back when the switch is off or the rail is gone."
     },
     {
       "paths": ["extensions/facebook/src/main/java/app/morphe/extension/facebook/navigation/TabSlide.java"],
@@ -2275,16 +2351,18 @@
     },
     {
       "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/media/Av1ColorRange.java",
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/media/HdrBrightness.java",
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/media/SdrRenditions.java",
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/media/TextureVideo.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/media/hdr/Av1ColorRange.kt",
         "patches/src/main/kotlin/app/morphe/patches/facebook/media/hdr/TextureVideo.kt",
         "patches/src/main/kotlin/app/morphe/patches/facebook/media/hdr/TurnOffHdrBrightnessPatch.kt"
       ],
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook from Facebook 577, 580 and 581, for issue #66: every call of Window.setColorMode and Window.setDesiredHdrHeadroom outside the extension goes through the extension, which asks for the default colour mode and no headroom in place of Facebook's HDR window while the switch is on, and each SurfaceView Facebook builds asks Android 15 for no headroom. From 582, Play SDR versions of HDR videos: the DASH manifest string Facebook's parse logging DashManifestHelper2 reads goes through SdrRenditions first, which drops an HDR rendition (PQ or HLG transfer, or Dolby Vision) when an SDR one at least as tall is in the same manifest. From 585, for issue #308, Fix washed-out video colors: the player's must-use-a-SurfaceView decision, found by the force_texture_view_for_blur key it loads, answers no through TextureVideo, and each read of the player's TextureView preference behind that no answers yes, so the player draws into a TextureView the GPU composes with the screen. No Facebook patch source in the ledger has an HDR switch or one for the player's view."
+      "changes": "Written for Hushfacebook from Facebook 577, 580 and 581, for issue #66: every call of Window.setColorMode and Window.setDesiredHdrHeadroom outside the extension goes through the extension, which asks for the default colour mode and no headroom in place of Facebook's HDR window while the switch is on, and each SurfaceView Facebook builds asks Android 15 for no headroom. From 582, Play SDR versions of HDR videos: the DASH manifest string Facebook's parse logging DashManifestHelper2 reads goes through SdrRenditions first, which drops an HDR rendition (PQ or HLG transfer, or Dolby Vision) when an SDR one at least as tall is in the same manifest. From 585, for issue #308, Fix washed-out video colors: the player's must-use-a-SurfaceView decision, found by the force_texture_view_for_blur key it loads, answers no through TextureVideo, and each read of the player's TextureView preference behind that no answers yes, so the player draws into a TextureView the GPU composes with the screen. From 591, for issue #784, Fix pale AV1 videos: the one constructor store of skipSetDataSpaceForSDR in the AV1 decoder settings class exoplayer2.av1.src.Dav1dMediaCodecAdapterSetting (a name Redex keeps) takes the extension's answer, false while the switch is on, so the decoder labels each SDR frame with its color range; found in the dex here, after a report naming the flag. No Facebook patch source in the ledger has an HDR switch or one for the player's view."
     },
     {
       "paths": [
@@ -2410,11 +2488,21 @@
       "changes": "Written for Hushfacebook for issue #706: Search tab. Facebook 589 and 590 already build a Search tab for accounts that get one, behind a MobileConfig flag the tab bar reads; the patch answers that flag's reads from the switch, and the top bar's search button goes when the tab is on."
     },
     {
-      "paths": ["extensions/facebook/src/main/java/app/morphe/extension/facebook/navigation/ClassicTabs.java"],
+      "paths": ["patches/src/main/kotlin/app/morphe/patches/facebook/navigation/bottomtabbar/SearchTabKeyboard.kt"],
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook for issue #724: Classic Home and Menu tabs. On Facebook 589 and 590 the newer layout's Feed icon, missing logo and Menu button in the top bar all follow from the shown tab list (Reels first, the profile where Menu was), so the switch puts that list back the classic way through Tab order's hook: Facebook's kept Menu tab in the profile's place, Home first and Reels second."
+      "changes": "Written for Hushfacebook from Facebook 589 and 591 (#721): the Search tab's keyboard and icon. The search screen hands itself to the extension as the tab opens and leaves, the tab bar hands it each tapped tab, SearchTab hands it the intent the tab's screen is made from, and TabTag's icon getter returns what it answers for the Search tab's icon."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/navigation/ClassicTabs.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/navigation/bottomtabbar/ClassicMenuButton.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #724: Classic Home and Menu tabs. On Facebook 589 and 590 the newer layout's Feed icon, missing logo and Menu button in the top bar all follow from the shown tab list (Reels first, the profile where Menu was), so the switch puts that list back the classic way through Tab order's hook: Facebook's kept Menu tab in the profile's place, Home first and Reels second. Facebook sets its sliding Menu panel up, and hands the Menu buttons the panel's opener, only while no Menu tab is on the bar, so each read of the field those buttons run, found from the main screen controller's hand-out by its trace name, goes through the extension, which answers an opener of the Menu tab where Facebook left none, through the controller's own switch to a tab by its id."
     },
     {
       "paths": [
@@ -2455,6 +2543,17 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook: Badge and logo colors. It hooks the themes' FDS colour resolvers (each resolver on FDSColors and the view code's theme resolver) with its own target, after theirs, and the extension swaps the colour of the NOTIFICATION_BADGE token for the Badge color row's code and of FB_WORDMARK and FB_LOGO for the Logo color row's, keeping Facebook's alpha. Every other token, a blank row and Pause leave Facebook's colour. The patch refuses to apply when the FDS token enum lacks any of the three names. For #297 it also asks the selected tab's colour hook in TabBarColours.kt, and the Selected tab color row's code replaces that colour, keeping Facebook's alpha."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/theme/TextColors.java",
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/settings/TextColorEditor.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/layout/theme/TextColorsPatch.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook: Text and splash colors (#721). Six color rows, each blank for Facebook's own. The patch puts a post's text through the extension at the top of Facebook's post text builder and before each whole-text step, after Translate posts' and Plain post text's hooks; adds helpers to the text builder class that put a feed post's name and a stories row name through it right after they go in; marks the FDS button the row under a post makes and puts that button's words through it before the FDS text is made from the token it holds; puts the reactions bar's count paint through it as it's read; and puts the starting logo's drawable through it as it loads. The extension lays its color over the text as a span, outside a post's links, mentions and hashtags, copies the count paint in the picked color at Facebook's alpha, and gives the logo a color matrix that turns its blue into the picked color and keeps its white. A blank row and Pause leave Facebook's colors. The row's editor reuses the Custom accent color picker."
     },
     {
       "paths": [
@@ -2511,6 +2610,13 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook for issue #531, after Arnab11's pull request 680, which scaled the Home Reels shelf's views down on a tablet. In Facebook 589 the shelf's section builder, the method naming the ifu_tray_hscroll_perf trace, takes the cards' size as a class of two floats, and one lambda makes it from the screen's width turned into dp by a static (Context, float) helper. Right after that helper answers, the width goes to Center the feed on big screens with the same Context, which answers a phone's 411 dp on a tablet or an unfolded phone, so the cards come out as a phone has them."
+    },
+    {
+      "paths": ["patches/src/main/kotlin/app/morphe/patches/facebook/navigation/bottomtabbar/FeedPhotoWidth.kt"],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #531. In Facebook 591 and 589 one private (Rect, float, int, int, int) method of the class that sizes a post's single photo works the photo's box out from the width to fill, which its callers take from the window's width less the post's insets, and answers a class of two ints. First thing in that method, the width goes to Center the feed on big screens, which takes off what the window is wider than the centered column, so the photo is sized for the column it shows in."
     },
     {
       "paths": [
@@ -2613,12 +2719,31 @@
     },
     {
       "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/actionrow/SaveCount.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #721 from Facebook 591: the row that puts the counts inside a post's buttons asks one method for each button's text, which answers a count only for the items named Like, Comment and Share, so Save never shows one, while the kept Save button plugin reads the post's save count off its feedback to log an impression. The patch gives the plugin a copy of that reader starting from the post's props, and where the method reads the item's name it asks the extension whether this is Save with the switch on; then the copy's count goes to the extension, whose text, like 12 saves, is the answer."
+    },
+    {
+      "paths": [
         "patches/src/main/kotlin/app/morphe/patches/facebook/feed/actionrow/SendMessageCta.kt"
       ],
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook for issue #609 from Facebook 588: the Messenger Send message bar some posts get after a short stop on them is a plugin of the post call-to-action selector, named in its table like Meta AI's question chips. The patch finds the table by the plugin's name and the selector's check through the methods naming its socket, and first thing in that check the plugin's name goes to the extension, which answers no for the Send message plugin while Hide Send message under posts is on, so the post goes on to its next button."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/feed/PostButtonIcons.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/actionrow/ButtonIcons.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #778 from Facebook 591 and 589: the classic bar under posts, one of the two methods naming FeedUFIButtonBarComponent, casts what a call handed a new lambda answers to an abstract layout class built with an icon flag and a words flag. That lambda's one layout with no icon and words sits behind an if-ge of the words' width against the room that goes to an icons-only layout. Right before that compare the width and the room go to the extension, which answers a width of at least the room while Icons when buttons don't fit is on, so the bar shows its icons instead of its words."
     },
     {
       "paths": [
@@ -2661,6 +2786,20 @@
       "changes": "Written for Hushfacebook from Facebook 588 (#623): a screen with no window, declared in the manifest and closed to other apps, that opens the file picker for Export settings and Import settings and takes its answer, so an export is still written when Android ends Facebook while the picker is up."
     },
     {
+      "paths": ["extensions/facebook/src/main/java/app/morphe/extension/facebook/settings/BackupFile.java"],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook: Keep a backup file saves what Export settings writes to one file in a folder Android's folder picker granted, a few seconds after the last setting change, under a name with the Hushfacebook and Facebook versions, and turns itself off with a toast when the folder can't be reached."
+    },
+    {
+      "paths": ["extensions/facebook/src/main/java/app/morphe/extension/facebook/reels/PostDoubleTap.java"],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #721: Double tap a post's photo for comments holds a quick tap on a feed post's photo or video back for the double tap time, clicks the post's Comment button on a second tap there, and hands a lone tap on to Facebook as a fresh tap at the same spot once the time is up."
+    },
+    {
       "paths": [
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/misc/ReelsTextSize.java",
         "patches/src/main/kotlin/app/morphe/patches/facebook/reels/ReelsTextSize.kt"
@@ -2669,6 +2808,13 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook from Facebook 588 and 589 (#649): Text size on the Reels tab. The patch gives the Reels tab's themed context class (the one VideoHomeFragmentThemedContextHolder makes) a getResources() that asks the extension first, and the extension answers with Facebook's resources at the chosen font scale over the same assets, handing strings, drawables and layouts back to Facebook's own resources."
+    },
+    {
+      "paths": ["extensions/facebook/src/main/java/app/morphe/extension/facebook/misc/ReelsThemedContext.java"],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook from Facebook 589 and 591 (#721): the Reels tab's context when a Facebook flag skips its themed context holder. A ContextThemeWrapper the patch makes in place of Facebook's plain ones, on the same base context and theme, whose getResources() asks Text size on the Reels tab as the holder's does."
     },
     {
       "paths": [
@@ -2682,6 +2828,16 @@
     },
     {
       "paths": [
+        "extensions/facebooklite/src/main/java/app/morphe/extension/facebooklite/ads/SponsoredLabels.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebooklite/ads/SponsoredLabels.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook from Facebook Lite 544 (#791): Hide sponsored posts in Lite also hides a post labelled Sponsored or Ad. The patch finds Lite's component tree from what it does (the feed list's layout compares a component's id with 30001, the node's getHeight(), its one boolean method, the SparseArray Lite keys by a post's group, the text interface), puts a call at the top of that layout and fills the extension's stubs with those reads; the extension hides every feed row of a labelled post's group with Lite's hidden flag and no height. The rule (feed list 30001, a post as a run of rows sharing a group, the label, hidden flag plus height 0) follows ngkbthg/facebook-lite-morphe (GPL-3.0, BlazeFTL's lineage), whose code names one build's fields; none of it was taken."
+    },
+    {
+      "paths": [
         "extensions/facebooklite/src/main/java/app/morphe/extension/facebooklite/video/LiteVideo.java",
         "patches/src/main/kotlin/app/morphe/patches/facebooklite/LiteExtensionPatch.kt",
         "patches/src/main/kotlin/app/morphe/patches/facebooklite/video/LiteVideoPatch.kt"
@@ -2690,6 +2846,28 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Facebook Lite 543 (#92, #451). Lite's video parser controls the skip gesture and seek bar. A hold on the left side offers the current video's direct MP4. All three Lite patches share one extension."
+    },
+    {
+      "paths": [
+        "extensions/facebooklite/src/main/java/app/morphe/extension/facebooklite/links/LiteLinks.java",
+        "extensions/facebooklite/src/main/java/app/morphe/extension/facebooklite/settings/LiteSettings.java",
+        "extensions/facebooklite/src/main/java/app/morphe/extension/facebooklite/settings/LiteSettingsEntry.java",
+        "extensions/facebooklite/src/main/java/app/morphe/extension/facebooklite/settings/LiteSettingsPage.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebooklite/links/LiteLinksPatch.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Facebook Lite 544 (#92, #451): Lite's Hushfacebook settings page, a dialog over Lite opened from a launcher shortcut that Lite's launcher activity hands over, with a switch per Lite patch in Lite's own preferences, and Open links in external browser in Lite, which hooks Facebook's browser activity right after its superclass onCreate and onNewIntent and sends links to other websites to the phone's browser, out of Facebook's l.php redirect."
+    },
+    {
+      "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebooklite/coexist/LiteCloneInstallPatch.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Facebook Lite 544 (D#55), after this project's Clone install under another package name: the same manifest rename, given Lite's package, moves Lite's permissions, provider authorities, task affinities and push category under the copy's name once Meta's two shared permissions carry this project's names, and the app name goes into a string resource. Lite's code is changed at patch time, since the copy's name is known then: each literal naming one of Lite's own provider authorities, Lite's package where only the running app can be meant (the same sites Facebook's clone finds) and Meta's shared FB_APP_COMMUNICATION permission load the copy's name instead."
     }
   ]
 }

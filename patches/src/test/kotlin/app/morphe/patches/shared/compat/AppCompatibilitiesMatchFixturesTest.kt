@@ -108,8 +108,10 @@ class AppCompatibilitiesMatchFixturesTest {
     /**
      * The same for Facebook Lite, on Meta's APK beside each unpacked one: Hush Unpacker's copy
      * carries no signature, and Manager holds the APK the user picked to the declared certificates.
-     * From 543 on the arm64 build rotates to Meta's newer key for Android 13 and newer, as Facebook
-     * does, so a set holding only the original key would warn on that phone.
+     * From 543 on the arm64 build, and from 544 on the armeabi-v7a one, rotates to Meta's newer key
+     * for Android 13 and newer, as Facebook does, so a set holding only the original key would warn
+     * on that phone. Since 545 the two ABIs sit at different versions, each its own target with its
+     * own floor, as Meta released 545 for armeabi-v7a only.
      */
     @Test
     fun `every declared Lite build is signed by a declared certificate and carries its version code`() {
@@ -117,6 +119,7 @@ class AppCompatibilitiesMatchFixturesTest {
         val declared = lite.signatures.orEmpty()
         val folder = Fixtures.liteApks().first().parentFile
         val floors = mutableListOf<Int>()
+        val abis = mutableListOf<SupportedAbi>()
         var checked = 0
         for (target in lite.targets) {
             val version = checkNotNull(target.version)
@@ -137,6 +140,7 @@ class AppCompatibilitiesMatchFixturesTest {
                 }
                 assertEquals("${apk.name} version code", code, ApkUtils.getVersionCodeFromBinaryAndroidManifest(manifest.duplicate()))
                 floors += ApkUtils.getMinSdkVersionFromBinaryAndroidManifest(manifest.duplicate())
+                abis += abi
                 checked++
             }
             // One target holds one floor, the lowest of its APKs'.
@@ -144,6 +148,9 @@ class AppCompatibilitiesMatchFixturesTest {
             floors.clear()
         }
         assertTrue("no Lite APK was checked", checked > 0)
+        // Split across versions, the targets still give each of Lite's two ABIs one build.
+        assertEquals("the ABIs Lite's targets declare", listOf(SupportedAbi.ARM64_V8A, SupportedAbi.ARMEABI_V7A),
+            abis.sortedBy { it.ordinal })
     }
 
     /** Every APK a fixture holds: itself, or each split inside an .apkm, copied out to a temp file. */

@@ -5,6 +5,7 @@
 package app.morphe.patches.facebook.feed.actionrow
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
@@ -23,6 +24,7 @@ import app.morphe.patches.facebook.feed.resolveStatic
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
+import app.morphe.patches.facebook.misc.extension.patchLog
 import app.morphe.patches.facebook.misc.extension.requireStatusMethod
 import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -51,8 +53,9 @@ val postActionButtonsPatch = patch(
     description = "Adds Facebook's own Save button next to Like, Comment and Share under posts, and a Download " +
         "button on posts with a video or photos that saves them the way the post's menu does. It can also take " +
         "Like, Comment, Share, Send, Save or the Stars and gifts button out of that row, hide the Messenger Send " +
-        "message bar some posts get, and keep a tap on the row's empty part from opening the comments. Each has its " +
-        "own switch, and they all start off. Find them in Hushfacebook settings > News feed.",
+        "message bar some posts get, keep a tap on the row's empty part from opening the comments, and keep the " +
+        "buttons' icons instead of their words when there's no room for both. Each has its own switch, and they all " +
+        "start off. Find them in Hushfacebook settings > News feed.",
 ) {
     category("Feed")
     dependsOn(settingsPatch, facebookExtensionPatch)
@@ -62,9 +65,27 @@ val postActionButtonsPatch = patch(
         requireStatusMethod("postActionButtons")
         val row = actionRow()
         hookTypes(row)
+        // The Save button shows how many saved the post, where Facebook keeps that number (#721).
+        try {
+            val saves = findSaveCount()
+            if (saves == null) {
+                patchLog.info("Post action buttons: this Facebook build keeps no save count for its Save button, so Save count on the Save button shows nothing.")
+            } else {
+                addSaveCount(saves)
+            }
+        } catch (missing: PatchException) {
+            patchLog.warning("${missing.message}, so the Save button shows no count")
+        }
+        // Save, Download and Save's count give way before Like's, Comment's or Share's count does (#721).
+        try {
+            keepCountsBeforeWords(findLabelCandidates(findCountPicker()))
+        } catch (missing: PatchException) {
+            patchLog.warning("${missing.message}, so added buttons can still push the counts out of the row")
+        }
         hookDownload(row)
         ignoreRowTaps()
         hideSendMessage()
+        keepIconsWhenWordsOnly()
         enableStatus("postActionButtons")
     }
 }

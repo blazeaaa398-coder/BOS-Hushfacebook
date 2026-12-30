@@ -60,7 +60,10 @@ internal val NODE_ACCESSORS = setOf(
  * friend and Follow buttons at the top of profiles and Pages: the GraphQL attribute map builder
  * hands each map it builds to the extension's ProfileButtons, which reads the type of each profile
  * action in it, and the same child lists then leave out the nodes whose scripts run those actions
- * (#564).
+ * (#564). People and Pages in search results drawn as Bloks name their Add friend and Follow only in
+ * the accessibility extension the button's node holds, so the patch hands ProfileButtons the key
+ * every node keeps its view extensions under, and the same lists leave out the node holding a
+ * hidden button's extension (#778).
  *
  * In the default selection with its switches off, so nothing changes until one is turned on.
  */
@@ -69,7 +72,8 @@ val hideProfileNotesPatch = patch(
     name = "Hide profile notes",
     description = "Hides the note bubble on profile pictures, the Drop a thought prompt on your own profile " +
         "included, and with switches of their own the Send a gift button on other people's profiles, the Message, " +
-        "Add friend and Follow buttons at the top of profiles and Pages, and the Show your profile is verified " +
+        "Add friend and Follow buttons at the top of profiles and Pages (Add friend and Follow on people in search " +
+        "results too), and the Show your profile is verified " +
         "and Turn on professional mode rows in your own profile's three-dot menu. " +
         "All start off. Turn them on in Hushfacebook settings > News feed.",
 ) {
@@ -97,6 +101,42 @@ val hideProfileNotesPatch = patch(
             hideProfileButtons()
         } catch (exception: PatchException) {
             patchLog.warning("${exception.message}, so Message, Add friend and Follow stay at the top of profiles.")
+        }
+        // #778: people in search results, drawn by a row of their own.
+        try {
+            hideSearchRowButtons()
+        } catch (exception: PatchException) {
+            patchLog.warning("${exception.message}, so people in search results keep Add friend and Follow.")
+        }
+        // #778: people in search results drawn as native templates, and any other template button.
+        try {
+            hideSearchTemplateButtons()
+        } catch (exception: PatchException) {
+            patchLog.warning(
+                "${exception.message}, so people in search results drawn as native templates keep Add friend and Follow.",
+            )
+        }
+        // #778: every native template node as it's drawn, for a button no child list hands out.
+        try {
+            hideTemplateComponents()
+        } catch (exception: PatchException) {
+            patchLog.warning(
+                "${exception.message}, so the People tab in search results can keep Add friend and Follow.",
+            )
+        }
+        // #778: people and Pages in search results drawn as Bloks, by the accessibility extension their button holds.
+        try {
+            fillViewExtensionsKey()
+        } catch (exception: PatchException) {
+            patchLog.warning(
+                "${exception.message}, so people and Pages in search results drawn as Bloks keep Add friend and Follow.",
+            )
+        }
+        // #778: which way each native template container draws, Bloks or template, for the Debug log.
+        try {
+            probeTemplateContainers()
+        } catch (exception: PatchException) {
+            patchLog.info("${exception.message}, so the Debug log can't say how search rows are drawn.")
         }
         enableStatus("profileNotes")
     }

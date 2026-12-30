@@ -28,7 +28,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
+import app.morphe.extension.facebook.feed.PostButtonIcons;
 import app.morphe.extension.facebook.feed.PostRowTaps;
 import app.morphe.extension.facebook.feed.PostSaveButton;
 import app.morphe.extension.facebook.settings.FamilyNames;
@@ -88,6 +90,11 @@ public class PostActionButtonsTest {
         for (BooleanSetting hide : hides()) hide.resetToDefault();
         Settings.HIDE_POST_SAVE_BUTTON.resetToDefault();
         Settings.IGNORE_POST_ROW_TAPS.resetToDefault();
+        Settings.POST_BUTTON_ICONS.resetToDefault();
+        Settings.POST_SAVE_COUNT.resetToDefault();
+        Settings.HIDE_POST_COUNTS.resetToDefault();
+        Settings.SHORT_POST_COUNTS.resetToDefault();
+        Settings.SHORT_POST_COUNTS_WHOLE.resetToDefault();
         PostDownloadButton.videoInBuildForTests = null;
         PostDownloadButton.photoInBuildForTests = null;
         HookStatus.clear();
@@ -182,6 +189,118 @@ public class PostActionButtonsTest {
     }
 
     @Test
+    public void onlySaveIsCountedAndOnlyWithItsSwitchOn() {
+        assertFalse("starts off", Settings.POST_SAVE_COUNT.get());
+        assertFalse(PostSaveButton.countsSaves("Save"));
+        Settings.POST_SAVE_COUNT.save(true);
+        assertTrue(PostSaveButton.countsSaves("Save"));
+        // Facebook's own picker answers these three, and anything else stays its own.
+        for (String name : new String[] {"Like", "Comment", "Share", "Overflow", "save", "", null}) {
+            assertFalse(String.valueOf(name), PostSaveButton.countsSaves(name));
+        }
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertFalse("paused", PostSaveButton.countsSaves("Save"));
+    }
+
+    @Test
+    public void theSaveCountReadsLikeTheOtherButtons() {
+        Locale before = Locale.getDefault();
+        Locale.setDefault(Locale.US);
+        try {
+            assertEquals("1 save", PostSaveButton.saveCountText(1));
+            assertEquals("12 saves", PostSaveButton.saveCountText(12));
+            assertEquals("43,878 saves", PostSaveButton.saveCountText(43_878));
+            assertTrue(statusLine(), statusLine().contains("Save count shown"));
+            // No count, or none yet, leaves the button its word.
+            assertNull(PostSaveButton.saveCountText(null));
+            assertNull(PostSaveButton.saveCountText(0));
+            assertNull(PostSaveButton.saveCountText(-3));
+            Settings.SHORT_POST_COUNTS.save(true);
+            assertEquals("43.8K saves", PostSaveButton.saveCountText(43_878));
+            assertEquals("under a thousand stays whole", "999 saves", PostSaveButton.saveCountText(999));
+            Settings.SHORT_POST_COUNTS_WHOLE.save(true);
+            assertEquals("43K saves", PostSaveButton.saveCountText(43_878));
+            Settings.HIDE_POST_COUNTS.save(true);
+            assertNull("Hide counts on posts hides it too", PostSaveButton.saveCountText(12));
+        } finally {
+            Locale.setDefault(before);
+        }
+    }
+
+    /**
+     * The label candidates the row with the counts inside its buttons tries in order, as 591 and 589
+     * build them: every count, then the first two, the first one and none, each a button's count where
+     * it has one and its word after that.
+     */
+    private static List<List<String>> facebooksCandidates(List<String> texts, List<String> counts, List<String> labels) {
+        List<Integer> kept = new ArrayList<>();
+        for (int k : new int[] {texts.size(), 2, 1, 0}) {
+            if (k <= texts.size() && !kept.contains(k)) kept.add(k);
+        }
+        List<List<String>> candidates = new ArrayList<>();
+        for (int k : kept) {
+            List<String> candidate = new ArrayList<>();
+            for (int i = 0; i < texts.size(); i++) {
+                candidate.add(i < k ? (counts.get(i) != null ? counts.get(i) : texts.get(i)) : labels.get(i));
+            }
+            candidates.add(candidate);
+        }
+        return candidates;
+    }
+
+    private static final List<String> FIVE_WORDS = Arrays.asList("Like", "Comment", "Share", "Save", "Download");
+
+    @Test
+    public void addedButtonsGiveUpTheirWordsBeforeACountGoes() {
+        List<String> counts = Arrays.asList("12 likes", "3 comments", "5 shares", null, null);
+        List<List<String>> facebook = facebooksCandidates(FIVE_WORDS, counts, FIVE_WORDS);
+        List<List<String>> row = PostSaveButton.labelCandidates(facebook, FIVE_WORDS, counts, FIVE_WORDS);
+        assertEquals("every count first, as Facebook tries it", facebook.get(0), row.get(0));
+        // With Save and Download added, Facebook's next try drops Share's and Comment's counts (#721).
+        assertEquals("then the counts with Save and Download as icons",
+                Arrays.asList("12 likes", "3 comments", "5 shares", "", ""), row.get(1));
+        assertTrue("Facebook's two counts come only after", row.indexOf(facebook.get(1)) > 1);
+        assertEquals("words alone stay the last try", facebook.get(facebook.size() - 1), row.get(row.size() - 1));
+        for (List<String> candidate : row) {
+            assertFalse("never a row of icons alone: " + candidate, String.join("", candidate).isEmpty());
+        }
+        assertTrue(statusLine(), statusLine().contains("counts kept before words"));
+    }
+
+    @Test
+    public void theSaveCountGoesBeforeShares() {
+        List<String> words = FIVE_WORDS.subList(0, 4);
+        List<String> counts = Arrays.asList("12 likes", "3 comments", "5 shares", "8 saves");
+        Settings.POST_SAVE_BUTTON.save(false);
+        Settings.POST_DOWNLOAD_BUTTON.save(false);
+        Settings.POST_SAVE_COUNT.save(true);
+        List<List<String>> row = PostSaveButton.labelCandidates(facebooksCandidates(words, counts, words), words, counts, words);
+        assertEquals(counts, row.get(0));
+        assertEquals("Save's count goes first", Arrays.asList("12 likes", "3 comments", "5 shares", "Save"), row.get(1));
+        assertEquals("then its word", Arrays.asList("12 likes", "3 comments", "5 shares", ""), row.get(2));
+    }
+
+    @Test
+    public void facebooksOwnRowsAndPausedRowsKeepFacebooksTries() {
+        List<String> words = FIVE_WORDS.subList(0, 3);
+        List<String> counts = Arrays.asList("12 likes", "3 comments", "5 shares");
+        List<List<String>> three = facebooksCandidates(words, counts, words);
+        assertSame("Like, Comment and Share alone", three, PostSaveButton.labelCandidates(three, words, counts, words));
+
+        List<String> five = Arrays.asList("12 likes", "3 comments", "5 shares", null, null);
+        List<List<String>> facebook = facebooksCandidates(FIVE_WORDS, five, FIVE_WORDS);
+        Settings.POST_SAVE_BUTTON.save(false);
+        Settings.POST_DOWNLOAD_BUTTON.save(false);
+        assertSame("nothing added to the row", facebook, PostSaveButton.labelCandidates(facebook, FIVE_WORDS, five, FIVE_WORDS));
+        Settings.POST_SAVE_BUTTON.save(true);
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertSame("paused", facebook, PostSaveButton.labelCandidates(facebook, FIVE_WORDS, five, FIVE_WORDS));
+        PauseForTests.resume();
+        assertSame("lists that don't line up", facebook,
+                PostSaveButton.labelCandidates(facebook, FIVE_WORDS, counts, FIVE_WORDS));
+    }
+
+    @Test
     public void saveJoinsTheEndOfTheRow() {
         List<?> types = PostSaveButton.types(Arrays.asList("LIKE", "COMMENT", "SHARE"), SAVE);
         assertEquals(Arrays.asList("LIKE", "COMMENT", "SHARE", SAVE), types);
@@ -250,6 +369,25 @@ public class PostActionButtonsTest {
         assertTrue(statusLine(), statusLine().contains("post row tap left off"));
         Settings.IGNORE_POST_ROW_TAPS.save(false);
         assertFalse(PostRowTaps.ignoreRowTaps());
+    }
+
+    /**
+     * #778: a row whose words fit alone, but not with their icons, shows its words unless the switch
+     * is on; with it on the row is told its words don't fit, so it goes on to its icons. A row whose
+     * words don't fit anyway is left alone, and so is everything while the switch is off.
+     */
+    @Test
+    public void aRowKeepsItsIconsInsteadOfItsWordsWhileTheSwitchIsOn() {
+        assertFalse(Settings.POST_BUTTON_ICONS.get());
+        assertEquals(300, PostButtonIcons.wordsWidth(300, 360));
+        assertEquals(400, PostButtonIcons.wordsWidth(400, 360));
+        Settings.POST_BUTTON_ICONS.save(true);
+        assertTrue("the row's compare (if-ge) has to send it to the icons", PostButtonIcons.wordsWidth(300, 360) >= 360);
+        assertEquals(400, PostButtonIcons.wordsWidth(400, 360));
+        assertEquals(360, PostButtonIcons.wordsWidth(360, 360));
+        assertTrue(statusLine(), statusLine().contains("row kept its icons instead of its words 1"));
+        Settings.POST_BUTTON_ICONS.save(false);
+        assertEquals(300, PostButtonIcons.wordsWidth(300, 360));
     }
 
     @Test

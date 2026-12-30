@@ -65,6 +65,7 @@ final class FeedSketches {
         boolean roundMedia;
         boolean heading;
         float avatarSize = 1;
+        float facesSize = 1;
         int lines = 2;
         boolean folded;
 
@@ -183,7 +184,10 @@ final class FeedSketches {
             y += 7;
         }
         float counts = y + 4;
-        if (post.faces != 0 && !post.facesOnLike) p.circle(6, counts, 1.8f, post.faces);
+        if (post.faces != 0 && !post.facesOnLike) {
+            float faceRadius = 1.8f * post.facesSize;
+            p.circle(4.2f + faceRadius, counts, faceRadius, post.faces);
+        }
         if (post.reactors != 0) p.text(10, counts, 30, post.reactors);
         else if (post.counts != 0) p.text(10, counts, 8, post.counts);
         if (post.counts != 0) p.text(58, counts, 22, post.counts);
@@ -223,6 +227,14 @@ final class FeedSketches {
         Post post = new Post(p);
         post.faces = p.accent;
         post.facesOnLike = on;
+        home(p, post);
+    }
+
+    /** The reaction faces at Facebook's size, then bigger. */
+    static void reactionFaceSize(Phone p, boolean on) {
+        Post post = new Post(p);
+        post.faces = p.accent;
+        post.facesSize = on ? 1.6f : 1f;
         home(p, post);
     }
 
@@ -365,6 +377,22 @@ final class FeedSketches {
         if (!on) {
             for (int chip = 0; chip < 4; chip++) p.rect(4 + chip * 20, top + 1, 21 + chip * 20, top + 7, 3, p.accent);
             top += 10;
+        }
+        p.feed(top, HEIGHT);
+    }
+
+    /** A post marked Sponsored at the top of Home over the feed, then the feed's own posts straight under the tab bar. */
+    static void sponsoredPosts(Phone p, boolean on) {
+        p.statusBar(false);
+        p.topBar(STATUS);
+        p.tabBar(STATUS + TOP_BAR, false);
+        float top = FEED_TOP;
+        if (!on) {
+            p.post(top);
+            p.text(15, top + 9.5f, 12, p.accent);
+            p.tint(top, top + Phone.POST);
+            p.rect(0, top + Phone.POST, WIDTH, top + Phone.POST + 4, 0, p.bar);
+            top += Phone.POST + 4;
         }
         p.feed(top, HEIGHT);
     }

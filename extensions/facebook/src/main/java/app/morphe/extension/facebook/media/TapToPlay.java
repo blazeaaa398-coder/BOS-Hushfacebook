@@ -267,10 +267,18 @@ public final class TapToPlay {
     public static boolean allowStart(Object player, Object trigger) {
         // A reel waits while its comments are open, whatever this switch says (#266).
         boolean comments = PauseUnderComments.holdsStart(player, trigger);
-        boolean allowed = !comments && allow(player, trigger, "player start", "", true);
-        VideoStarts.started(player, trigger,
-                allowed ? VideoStarts.PLAYED : comments ? VideoStarts.HELD_COMMENTS : VideoStarts.HELD_TAP);
+        // So does a reel you paused, as Clean mode ends (#770).
+        boolean clean = !comments && PauseUnderComments.holdsAfterClean(player, trigger);
+        boolean allowed = !comments && !clean && allow(player, trigger, "player start", "", true);
+        VideoStarts.started(player, trigger, allowed ? VideoStarts.PLAYED
+                : comments ? VideoStarts.HELD_COMMENTS : clean ? VideoStarts.HELD_CLEAN : VideoStarts.HELD_TAP);
         FeedVideoControls.changed(player);
+        // A reel can play with the kept bar left on another one (#575).
+        if (allowed) {
+            ProgressBar.reelPlays(player);
+        } else {
+            ProgressBar.reelHeld(player);
+        }
         return allowed;
     }
 

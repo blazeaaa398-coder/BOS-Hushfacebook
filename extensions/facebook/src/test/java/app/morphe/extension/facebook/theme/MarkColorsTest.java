@@ -8,15 +8,32 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+
+import org.junit.After;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import app.morphe.extension.facebook.settings.Settings;
+import app.morphe.extension.shared.SettingsContextRule;
+
 /** Badge and logo colors (#263): which colours the picked codes replace, and which codes the rows take. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30)
 public class MarkColorsTest {
+    @Rule public final SettingsContextRule settingsContext = new SettingsContextRule();
+
+    @After
+    public void restore() {
+        Settings.MESSENGER_BADGE_COLOR.resetToDefault();
+        MarkColors.messengerBadge(null);
+    }
+
     private static final int FACEBOOK_RED = 0xFFE41E3F;
     private static final int FACEBOOK_BLUE = 0xFF0866FF;
 
@@ -59,6 +76,78 @@ public class MarkColorsTest {
         assertEquals(0xFFF2F4F7, MarkColors.tabBarSelected(0xFFF2F4F7, ""));
         assertEquals(0xFFF2F4F7, MarkColors.tabBarSelected(0xFFF2F4F7, null));
         assertEquals(0xFFF2F4F7, MarkColors.tabBarSelected(0xFFF2F4F7, "green"));
+    }
+
+    private static GradientDrawable badgeFill() {
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(FACEBOOK_RED);
+        return fill;
+    }
+
+    /**
+     * #721: the unread count on the Messenger button takes a color of its own. The tabs' badges are
+     * the same class drawn from the same token, so the badge the top bar set up for Messenger is the
+     * one that changes, and a blank row gives it Facebook's colour back.
+     */
+    @Test
+    public void theMessengerBadgeTakesItsOwnColor() {
+        Object messenger = new Object();
+        Object tab = new Object();
+        GradientDrawable fill = badgeFill();
+        GradientDrawable tabFill = badgeFill();
+        MarkColors.messengerBadge(messenger);
+        Settings.MESSENGER_BADGE_COLOR.save("#2ECC71");
+
+        MarkColors.badgeFill(messenger, fill);
+        MarkColors.badgeFill(tab, tabFill);
+        assertEquals(0xFF2ECC71, fill.getColor().getDefaultColor());
+        assertEquals("a tab's badge keeps its colour", FACEBOOK_RED, tabFill.getColor().getDefaultColor());
+
+        Settings.MESSENGER_BADGE_COLOR.save("");
+        MarkColors.badgeFill(messenger, fill);
+        assertEquals("blank gives Facebook's colour back", FACEBOOK_RED, fill.getColor().getDefaultColor());
+    }
+
+    /**
+     * #721 on the newer top bar (the S22's, pass 7): no setup hands the badge over, so the glyph made
+     * from the spec named "messenger" is held and its badge is the one painted when the glyph draws it.
+     */
+    @Test
+    public void theNewerBarsMessengerGlyphPaintsTheBadgeItDraws() {
+        Object messengerGlyph = new Object();
+        Object searchGlyph = new Object();
+        Object badge = new Object();
+        Object searchBadge = new Object();
+        GradientDrawable fill = badgeFill();
+        GradientDrawable searchFill = badgeFill();
+        Settings.MESSENGER_BADGE_COLOR.save("#2ECC71");
+        MarkColors.barButton(searchGlyph, "search");
+        MarkColors.barButton(messengerGlyph, "messenger");
+
+        MarkColors.badgeOwner(searchGlyph, searchBadge);
+        MarkColors.badgeFill(searchBadge, searchFill);
+        MarkColors.badgeOwner(messengerGlyph, badge);
+        MarkColors.badgeFill(badge, fill);
+        assertEquals(0xFF2ECC71, fill.getColor().getDefaultColor());
+        assertEquals("another button's badge keeps its colour", FACEBOOK_RED, searchFill.getColor().getDefaultColor());
+    }
+
+    @Test
+    public void theMessengerBadgeKeepsFacebooksAlphaAndSharesNothing() {
+        Object messenger = new Object();
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(0x80E41E3F);
+        Drawable sibling = fill.getConstantState().newDrawable();
+        MarkColors.messengerBadge(messenger);
+        Settings.MESSENGER_BADGE_COLOR.save("#2ECC71");
+
+        MarkColors.badgeFill(messenger, fill);
+        assertEquals(0x802ECC71, fill.getColor().getDefaultColor());
+        assertEquals("a drawable made from the same state keeps Facebook's", 0x80E41E3F,
+                ((GradientDrawable) sibling).getColor().getDefaultColor());
+        MarkColors.badgeFill(messenger, new ColorDrawable(FACEBOOK_RED));
+        MarkColors.badgeFill(null, fill);
+        MarkColors.badgeFill(messenger, null);
     }
 
     @Test

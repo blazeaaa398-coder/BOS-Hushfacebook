@@ -4,11 +4,14 @@
  */
 package app.morphe.extension.facebook.feed;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
+import app.morphe.extension.shared.L10n;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.diagnostics.DiagnosticCategory;
@@ -74,6 +77,120 @@ public final class PostSaveButton {
                 () -> "could not change the buttons under a post", t);
             return types;
         }
+    }
+
+    /** The name Facebook's row gives the Save button's item, beside "Like", "Comment" and "Share" (591). */
+    static final String SAVE_ITEM = "Save";
+
+    /** Counted under the patch's name each time the Save button shows how many saved the post. */
+    static final String SAVE_COUNT_SHOWN = "Save count shown";
+
+    private static volatile boolean saveCountLogged;
+
+    /**
+     * The hook, first thing where the row with the counts inside its buttons writes a button's count,
+     * handed the button's item name (#721). True for Save while Save count on the Save button is on, so
+     * the patch reads the count Facebook keeps for the post and hands it to {@link #saveCountText}.
+     * False for every other button, and off, paused, before the settings are ready or on a throw, so
+     * Facebook's own code writes the count, which for Save is none.
+     */
+    public static boolean countsSaves(String name) {
+        try {
+            if (!SAVE_ITEM.equals(name) || !Utils.settingsReady() || !Settings.POST_SAVE_COUNT.get()) return false;
+            HookStatus.invoked(FamilyNames.POST_ACTION_BUTTONS);
+            HookStatus.bound(FamilyNames.POST_ACTION_BUTTONS, "save count");
+            return true;
+        } catch (Throwable t) {
+            HookStatus.threw(FamilyNames.POST_ACTION_BUTTONS, "save count", t);
+            return false;
+        }
+    }
+
+    /**
+     * The Save button's text with the count Facebook keeps for the post (#721), the way the row writes
+     * "12 likes": "12 saves" in the phone's language, the number written short with Short counts on
+     * posts on. Null, so the button shows its word, when Facebook sent no count or 0, or Hide counts
+     * on posts is on. Never throws.
+     */
+    public static String saveCountText(Integer count) {
+        try {
+            if (count == null || count <= 0) return null;
+            if (Settings.HIDE_POST_COUNTS.get()) return null;
+            String number = Settings.SHORT_POST_COUNTS.get()
+                    ? PostPrompts.shortCount(count, Settings.SHORT_POST_COUNTS_WHOLE.get(), Locale.getDefault())
+                    : null;
+            if (number == null) number = NumberFormat.getIntegerInstance(Locale.getDefault()).format(count);
+            String text = L10n.quantity(count, "%1$s save", "%1$s saves", number);
+            HookStatus.counted(FamilyNames.POST_ACTION_BUTTONS, SAVE_COUNT_SHOWN);
+            if (!saveCountLogged) {
+                saveCountLogged = true;
+                Logger.printDebug(() -> "Post action buttons: the Save button showed how many saved the post");
+            }
+            return text;
+        } catch (Throwable t) {
+            HookStatus.threw(FamilyNames.POST_ACTION_BUTTONS, "save count", t);
+            return null;
+        }
+    }
+
+    /** Counted under the patch's name each time a row with buttons added tries its counts before their words. */
+    static final String COUNTS_FIRST = "counts kept before words";
+
+    /**
+     * The hook at the end of the builder of what the row with the counts inside its buttons tries,
+     * in order, until one fits (#721): Facebook's candidates, then each button's text without a count
+     * ([texts]), its count text or null ([counts]) and its word alone ([labels]). Facebook tries every
+     * count, then the first two, the first one and none, which suits Like, Comment and Share. With
+     * Save or Download added, or a count on Save, the row is wider, so on many posts every count
+     * doesn't fit and the next try drops Share's and Comment's counts while Save and Download keep
+     * their words. Here a row of more than three buttons drops counts one at a time from the end
+     * instead, and before any count goes the buttons without one show their icon alone (an empty
+     * text, which the row draws as Facebook draws a word that doesn't fit). Words alone stay the last
+     * try. Facebook's list comes back with none of those switches on, paused, before the settings are
+     * ready, for three buttons or fewer, and on a throw.
+     */
+    public static List<List<String>> labelCandidates(List<List<String>> candidates, List<String> texts,
+                                                     List<String> counts, List<String> labels) {
+        try {
+            if (candidates == null || texts == null || counts == null || labels == null) return candidates;
+            int buttons = texts.size();
+            if (buttons <= 3 || counts.size() != buttons || labels.size() != buttons) return candidates;
+            if (!Utils.settingsReady() || !(Settings.POST_SAVE_BUTTON.get() || Settings.POST_DOWNLOAD_BUTTON.get()
+                    || Settings.POST_SAVE_COUNT.get())) {
+                return candidates;
+            }
+            List<List<String>> tries = new ArrayList<>();
+            for (int kept = buttons; kept >= 1; kept--) {
+                List<String> words = new ArrayList<>(buttons);
+                List<String> icons = new ArrayList<>(buttons);
+                boolean counted = false;
+                for (int i = 0; i < buttons; i++) {
+                    String count = i < kept ? counts.get(i) : null;
+                    counted |= count != null;
+                    words.add(count != null ? count : i < kept ? texts.get(i) : labels.get(i));
+                    icons.add(count != null ? count : "");
+                }
+                addTry(tries, words);
+                // An all-icon try would always fit and leave nothing for the words-alone try.
+                if (counted) addTry(tries, icons);
+            }
+            List<String> wordsAlone = new ArrayList<>(labels);
+            tries.remove(wordsAlone);
+            tries.add(wordsAlone);
+            if (tries.equals(candidates)) return candidates;
+            HookStatus.invoked(FamilyNames.POST_ACTION_BUTTONS);
+            HookStatus.bound(FamilyNames.POST_ACTION_BUTTONS, "button counts");
+            HookStatus.counted(FamilyNames.POST_ACTION_BUTTONS, COUNTS_FIRST);
+            return tries;
+        } catch (Throwable t) {
+            HookStatus.threw(FamilyNames.POST_ACTION_BUTTONS, "button counts", t);
+            return candidates;
+        }
+    }
+
+    /** Adds [candidate] to [tries] unless it's already there. */
+    private static void addTry(List<List<String>> tries, List<String> candidate) {
+        if (!tries.contains(candidate)) tries.add(candidate);
     }
 
     /** True when [type]'s button is switched off. Facebook's types are enum constants. */

@@ -153,6 +153,15 @@ public final class PreSearchSections {
     private static final String HOOK = "search screen entry";
 
     private static final ConcurrentHashMap<Class<?>, Object> STRING_READERS = new ConcurrentHashMap<>();
+    /** How a node Facebook wraps instead of building as a tree is read, by class, or false. */
+    private static final ConcurrentHashMap<Class<?>, Object> LIGHT_READERS = new ConcurrentHashMap<>();
+    /** What the Debug log calls such a node, which has no type name of its own. */
+    static final String LIGHT_NODE = "wrapped";
+
+    /** The words the report's SCREEN FORMS SEEN gives each form of the search screen (#774). */
+    static final String FORM_SERVER_PAGE = "server page";
+    static final String FORM_TYPED = "typed rows";
+    static final String FORM_WRAPPED = "wrapped rows";
     private static final Set<String> shapes = new HashSet<>();
     private static boolean budgetNoticed;
     /** Set once the budget is spent, so later entries aren't read at all. */
@@ -177,6 +186,7 @@ public final class PreSearchSections {
      */
     @Nullable
     public static Object entry(@Nullable Object node, @Nullable Object module) {
+        form(node);
         log(node, module, true, null);
         return hides(node, module != null) ? null : module;
     }
@@ -268,6 +278,7 @@ public final class PreSearchSections {
         try {
             HookStatus.invoked(FAMILY);
             HookStatus.bound(FAMILY, PAGE_HOOK);
+            if (served) HookStatus.screenForm(FamilyNames.SCREEN_SEARCH, FORM_SERVER_PAGE);
             if (!served || !Utils.settingsReady()) return served;
             if (!Settings.HIDE_SEARCH_FOR_YOU.get() && !Settings.HIDE_SEARCH_PEOPLE_YOU_MAY_KNOW.get()
                     && !Settings.HIDE_SEARCH_REELS.get()) {
@@ -316,8 +327,25 @@ public final class PreSearchSections {
     }
 
     private static Object byNode(@Nullable Object node, String from) {
-        if (node != null) log(node, null, false, from);
+        if (node != null) {
+            form(node);
+            log(node, null, false, from);
+        }
         return hides(node, node != null) ? null : node;
+    }
+
+    /**
+     * Tells the report which form of row [node] is: one with a type name, one 591 wraps without one
+     * (#774), or neither. Never throws.
+     */
+    private static void form(@Nullable Object node) {
+        if (node == null) return;
+        try {
+            HookStatus.screenForm(FamilyNames.SCREEN_SEARCH, FeedFilter.typeName(node) != null ? FORM_TYPED
+                    : lightModules(node) != null ? FORM_WRAPPED : null);
+        } catch (Throwable unreadable) {
+            HookStatus.screenForm(FamilyNames.SCREEN_SEARCH, null);
+        }
     }
 
     /** Whether a row that would be drawn from the node is one a switch hides. Counts it when it is. */
@@ -347,7 +375,10 @@ public final class PreSearchSections {
     @Nullable
     static String hidden(@Nullable Object node, boolean forYou, boolean people, boolean reels) {
         if (!forYou && !people && !reels) return null;
-        if (!NULL_STATE_NODE.equals(FeedFilter.typeName(node))) return null;
+        if (!NULL_STATE_NODE.equals(FeedFilter.typeName(node))) {
+            String light = lightModules(node);
+            return light == null ? null : byModules(light, forYou, people, reels);
+        }
         String rendered = renderedModules(node);
         if (rendered != null) return byModules(rendered, forYou, people, reels);
         String hidden;
@@ -435,7 +466,9 @@ public final class PreSearchSections {
         try {
             String nodeType = FeedFilter.typeName(node);
             // A node whose type can't be read may be released, and its strings aren't asked.
-            String modules = nodeType == null ? "unread" : modules(node);
+            String light = nodeType == null ? lightModules(node) : null;
+            if (light != null) nodeType = LIGHT_NODE;
+            String modules = light != null ? names(light) : nodeType == null ? "unread" : modules(node);
             String moduleName = !moduleRead ? "" : " module=" + (module == null ? "none" : name(FeedFilter.typeName(module)));
             String template = "";
             if (NULL_STATE_NODE.equals(nodeType) && renderedModules(node) == null) {
@@ -476,6 +509,46 @@ public final class PreSearchSections {
         }
         if (!(value instanceof String)) return "none";
         return names((String) value);
+    }
+
+    /**
+     * The {@code rendered_modules} string of a node Facebook wraps instead of building as a tree
+     * (#774). 591 can answer such a wrapper, picked by the server: it has no {@code getTypeName()} and
+     * no keyed readers, only the accessors of the interface it shares with the tree, and the one that
+     * answers a string is {@code rendered_modules} (arm64 and armv7 LX/0cEV;->GiI, the store-less
+     * build LX/10FM;->Gio). Null for a tree, or for a wrapper with no such accessor or several.
+     */
+    @Nullable
+    static String lightModules(@Nullable Object node) {
+        if (node == null) return null;
+        Object found = LIGHT_READERS.computeIfAbsent(node.getClass(), PreSearchSections::lightReader);
+        if (!(found instanceof Method)) return null;
+        try {
+            return (String) ((Method) found).invoke(node);
+        } catch (Throwable failure) {
+            return null;
+        }
+    }
+
+    /** The one string accessor {@code type}'s interfaces declare, or false for a tree, none or several. */
+    private static Object lightReader(Class<?> type) {
+        try {
+            type.getMethod("getTypeName");
+            return Boolean.FALSE;
+        } catch (NoSuchMethodException light) {
+            // Not a tree, so its interface is all there is to read it by.
+        }
+        Method only = null;
+        for (Class<?> from = type; from != null; from = from.getSuperclass()) {
+            for (Class<?> face : from.getInterfaces()) {
+                for (Method method : face.getMethods()) {
+                    if (method.getReturnType() != String.class || method.getParameterTypes().length != 0) continue;
+                    if (only != null && !only.getName().equals(method.getName())) return Boolean.FALSE;
+                    only = method;
+                }
+            }
+        }
+        return only == null ? Boolean.FALSE : only;
     }
 
     /** The node's {@code rendered_modules} string as Facebook stores it, null when it has none or can't be read. */

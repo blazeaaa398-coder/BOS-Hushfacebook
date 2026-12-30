@@ -4,6 +4,7 @@
  */
 package app.morphe.extension.facebook.settings;
 
+import app.morphe.extension.shared.diagnostics.HookStatus;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -11,15 +12,20 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.facebook.katana.immersiveactivity.ImmersiveActivity;
+import com.facebook.litho.ComponentHost;
 
 import org.junit.After;
 import org.junit.Before;
@@ -328,10 +334,134 @@ public class SentRequestsTest {
         assertNull(show());
     }
 
+    /** A Litho host: it draws its text itself and lists it, with no TextView inside. */
+    public static final class DrawnHost extends ComponentHost {
+        List<Object> texts = new ArrayList<>();
+
+        public DrawnHost(Context context) {
+            super(context);
+        }
+
+        public List<Object> getTextContent() {
+            return texts;
+        }
+    }
+
+    private DrawnHost host(FrameLayout parent, int left, int top, int width, int height, Object... texts) {
+        DrawnHost host = new DrawnHost(activity);
+        host.texts.addAll(Arrays.asList(texts));
+        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(width, height);
+        place.leftMargin = left;
+        place.topMargin = top;
+        parent.addView(host, place);
+        return host;
+    }
+
+    /** #772: 591's rows, drawn by Litho in a list, under a layer of Facebook's that shows nothing. */
+    @Test public void rowsFacebookDrawsItselfAreReviewedAndCanceled() {
+        screen("Sent requests");
+        activity.getIntent().removeExtra("route_name");
+        RecyclerView list = new RecyclerView(activity, true);
+        page.addView(list, new LinearLayout.LayoutParams(-1, 300));
+        int top = 0;
+        for (String name : new String[] {"Alpha", "Beta"}) {
+            DrawnHost row = host(list, 0, top, 300, 80);
+            top += 80;
+            row.setContentDescription("View " + name + "'s profile");
+            row.setOnClickListener(v -> taps.add("opened " + name));
+            host(row, 60, 5, 120, 20, name);
+            host(row, 60, 30, 120, 20, "3 mutual friends");
+            DrawnHost cancel = host(row, 200, 10, 90, 40, "Cancel");
+            cancel.setOnClickListener(v -> {
+                taps.add(name);
+                cancel.texts = Arrays.asList("Add friend");
+            });
+        }
+        activity.addContentView(new FrameLayout(activity), new FrameLayout.LayoutParams(-1, -1));
+        startAll();
+        waitMs(2 * BulkDelete.PACE_MS);
+        assertEquals(Arrays.asList("Alpha", "Beta"), taps);
+    }
+
     @Test public void unknownCancelButtonsDoNotQualify() {
         screen("Sent requests");
         activity.getIntent().removeExtra("route_name");
         row("Alpha", "Cancel");
         assertNull(show());
+    }
+
+    /** #772: the form of Sent requests this account got, in the words the report uses. */
+    @Test public void theReportSaysWhichFormOfSentRequestsThisAccountGot() {
+        HookStatus.forgetScreenForms();
+        try {
+            screen("Sent requests");
+            row("Alpha", "Cancel request");
+            assertNotNull(show());
+            assertEquals("plain rows", HookStatus.screenForms(FamilyNames.SCREEN_SENT_REQUESTS));
+        } finally {
+            HookStatus.forgetScreenForms();
+        }
+    }
+
+    /** Pass 9: a visit to a page with no requests says so once it ends that way, and one that loads rows doesn't. */
+    @Test public void aVisitThatListsNoRequestsSaysNoneListed() {
+        HookStatus.forgetScreenForms();
+        try {
+            screen("Sent requests");
+            TextView none = new TextView(activity);
+            none.setText("No sent requests");
+            page.addView(none);
+            Button suggestions = new Button(activity);
+            suggestions.setText("See friend suggestions");
+            suggestions.setOnClickListener(v -> taps.add("suggestions"));
+            page.addView(suggestions);
+            assertNull(show());
+            assertEquals("a page still loading looks the same", "", HookStatus.screenForms(FamilyNames.SCREEN_SENT_REQUESTS));
+            watcher.onActivityPaused(activity);
+            assertEquals("none listed", HookStatus.screenForms(FamilyNames.SCREEN_SENT_REQUESTS));
+            window.pause().stop().destroy();
+
+            HookStatus.forgetScreenForms();
+            screen("Sent requests");
+            assertNull(show());
+            row("Alpha", "Cancel request");
+            ShadowLooper.idleMainLooper();
+            activity.findViewById(android.R.id.content).getViewTreeObserver().dispatchOnGlobalLayout();
+            assertNotNull(activity.getWindow().getDecorView().findViewWithTag(KEY));
+            watcher.onActivityPaused(activity);
+            assertEquals("plain rows", HookStatus.screenForms(FamilyNames.SCREEN_SENT_REQUESTS));
+            assertTrue(taps.isEmpty());
+        } finally {
+            HookStatus.forgetScreenForms();
+        }
+    }
+
+    @Test public void drawnRowsAndRowsNotRecognizedHaveTheirWords() {
+        HookStatus.forgetScreenForms();
+        try {
+            screen("Sent requests");
+            activity.getIntent().removeExtra("route_name");
+            row("Alpha", "Cancel");
+            assertNull(show());
+            assertEquals("unknown", HookStatus.screenForms(FamilyNames.SCREEN_SENT_REQUESTS));
+            watcher.onActivityPaused(activity);
+            window.pause().stop().destroy();
+            screen("Sent requests");
+            activity.getIntent().removeExtra("route_name");
+            RecyclerView list = new RecyclerView(activity, true);
+            page.addView(list, new LinearLayout.LayoutParams(-1, 300));
+            DrawnHost row = host(list, 0, 0, 300, 80);
+            row.setContentDescription("View Alpha's profile");
+            row.setOnClickListener(v -> taps.add("opened Alpha"));
+            host(row, 60, 5, 120, 20, "Alpha");
+            host(row, 60, 30, 120, 20, "3 mutual friends");
+            DrawnHost cancel = host(row, 200, 10, 90, 40, "Cancel");
+            cancel.setOnClickListener(v -> taps.add("Alpha"));
+            activity.addContentView(new FrameLayout(activity), new FrameLayout.LayoutParams(-1, -1));
+            assertNotNull(show());
+            assertEquals("drawn rows", HookStatus.screenForms(FamilyNames.SCREEN_SENT_REQUESTS));
+        } finally {
+            HookStatus.forgetScreenForms();
+        }
     }
 }

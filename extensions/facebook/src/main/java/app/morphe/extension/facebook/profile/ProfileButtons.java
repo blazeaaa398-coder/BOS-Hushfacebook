@@ -11,9 +11,12 @@ import androidx.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -24,7 +27,10 @@ import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.diagnostics.FeedFilterCounters;
 import app.morphe.extension.shared.diagnostics.HookStatus;
+import app.morphe.extension.shared.settings.BaseSettings;
+import app.morphe.extension.shared.settings.BooleanSetting;
 
 /**
  * Hide Message, Add friend and Follow at the top of profiles and Pages (#564).
@@ -51,6 +57,14 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * in lower case: {@code following_status}, {@code message}, {@code friend}, a Page's Sign up
  * {@code sign_up}. A node with that event is left out while the button's switch is on, whatever
  * language its label is in, and a friend button only while its event says it can send a request.
+ *
+ * <p>On 591 the people and Pages in search results are rows drawn as Bloks, and their Add friend and
+ * Follow name no action or event at all (#778). What names them is the accessibility extension each
+ * button's node holds among its view extensions, the list every Bloks node keeps under one key
+ * (read from the app by the patch) and turns into binders after layout: its label is "Add friend",
+ * or "Name, Follow" on a Page, and its role is {@code button}. Leaving that extension out only took
+ * the button's role and tap and left it drawn (S22 pass 10), so the node holding it goes instead,
+ * and with it the one-child wrappers above it, so the row keeps no empty pill.
  *
  * <p>A node keeps the actions it named when it was first laid out, so going back to a friend's
  * profile after a stranger's whose attribute had the same name reads the friend's. A Page's Like is
@@ -179,7 +193,10 @@ public final class ProfileButtons {
                 Object name = entry.getKey();
                 if (!(name instanceof String)) continue;
                 Action action = actionOf(entry.getValue());
-                if (action == null) continue;
+                if (action == null) {
+                    noteUnreadAttribute((String) name, entry.getValue());
+                    continue;
+                }
                 if (ACTIONS.put((String) name, action) == null) GENERATION.incrementAndGet();
                 found++;
             }
@@ -190,6 +207,52 @@ public final class ProfileButtons {
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.PROFILE_NOTES, "GraphQL attributes", failure);
             Logger.printException(() -> "Profile buttons: could not read the GraphQL attributes", failure);
+        }
+    }
+
+    /** What a button left out of a person's row in search results is counted under (#778). */
+    static final String SEARCH_ADD_FRIEND_REASON = "Add friend in search results";
+    static final String SEARCH_FOLLOW_REASON = "Follow in search results";
+
+    private static volatile boolean searchLogged;
+
+    /**
+     * The hook, in the row search results draw a person with, right after the row builds its Add
+     * friend button, which it does only while a request can go out (#778). With the Add friend switch
+     * on it answers null, the button the row has when the server sends none, so the row is drawn
+     * without one. Friends, Requested and Respond are other buttons and never come here. Otherwise
+     * the button comes back.
+     */
+    @Nullable
+    public static Object searchAddFriend(@Nullable Object button) {
+        return searchButton(button, Settings.HIDE_PROFILE_ADD_FRIEND, SEARCH_ADD_FRIEND_REASON);
+    }
+
+    /**
+     * The hook, in the same row, right after it builds its Follow or its Following button. With the
+     * Follow switch on it answers null, as {@link #searchAddFriend} does.
+     */
+    @Nullable
+    public static Object searchFollow(@Nullable Object button) {
+        return searchButton(button, Settings.HIDE_PROFILE_FOLLOW, SEARCH_FOLLOW_REASON);
+    }
+
+    @Nullable
+    private static Object searchButton(@Nullable Object button, BooleanSetting setting, String reason) {
+        try {
+            if (button == null) return null;
+            HookStatus.invoked(FamilyNames.PROFILE_NOTES);
+            HookStatus.bound(FamilyNames.PROFILE_NOTES, "search result buttons");
+            if (!Utils.settingsReady() || !setting.get()) return button;
+            FeedFilterCounters.removed(ROUTE, 1, reason);
+            if (!searchLogged) {
+                searchLogged = true;
+                Logger.printDebug(() -> "Profile buttons: left a button out of a person in search results (" + reason + ")");
+            }
+            return null;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.PROFILE_NOTES, "search result buttons", failure);
+            return button;
         }
     }
 
@@ -243,18 +306,33 @@ public final class ProfileButtons {
      * What [node] is left out as under [switches], or null when it stays: when its own attributes
      * name at least one action and a switch hides every one of them, or, naming none, when it's an
      * action bar button or the node that logs its impression, by {@link #impressionOf}, and a switch
-     * hides the button its event names. Asked by {@link ProfileNotes#children} for each child.
+     * hides the button its event names, or when it holds a hidden button's accessibility extension,
+     * by {@link #heldButton}. Asked by {@link ProfileNotes#children} for each child.
      */
     @Nullable
     static String hiddenAs(@Nullable Object node, int switches) throws IllegalAccessException {
         if (node == null || switches == 0) return null;
+        // #778: a native template's button, by the action its tap runs.
+        String template = TemplateButtons.hiddenAs(node, switches);
+        if (template != null) return template;
         int generation = GENERATION.get();
         // A node the patch reached keeps that it names nothing, until more action names are known.
         if (BloksFacts.plainAt(BloksFacts.of(node), generation)) return null;
         Action[] actions = actionsOf(node);
         if (actions.length == 0) {
             String event = impressionOf(node);
-            if (event == null) BloksFacts.plainAt(node, generation);
+            if (event == null) {
+                SparseArray<?> attributes = attributesOf(node);
+                int[] level = {0};
+                SparseArray<?> extension = heldButton(attributes, switches, level);
+                String held = extension == null ? null : reasonForLabel(extension, switches);
+                if (held != null) {
+                    noteHolder(node, attributes, extension, level[0], held);
+                    return held;
+                }
+                BloksFacts.plainAt(node, generation);
+                noteUnread(node);
+            }
             return event == null ? null : reasonForEvent(event, switches);
         }
         String reason = null;
@@ -264,6 +342,265 @@ public final class ProfileButtons {
             if (reason == null) reason = why;
         }
         return reason;
+    }
+
+    /**
+     * The labels a person's Add friend and a Page's Follow carry in search results on 591, where
+     * each row is drawn as Bloks and the button's node names no action or event a rule here reads
+     * (S22 passes 9 and 10, 2026-12-29). Facebook sends the label from its server in the account's
+     * language and keeps no copy in the app, so these match an English Facebook only.
+     */
+    static final String ADD_FRIEND_LABEL = "add friend";
+    static final String FOLLOW_LABEL = "follow";
+
+    /**
+     * The attribute the accessibility extensions of 591's search rows hold their label in (S22 pass
+     * 10), where the binder of bk.components.AndroidNativeAccessibilityExtension reads the content
+     * description a screen reader says for the node holding it: "Add friend" on a person's button,
+     * "Name, Follow" on a Page's.
+     */
+    static final int HOST_LABEL = 0x23;
+
+    /** The longest label read: a Page's name, a comma and the button's. */
+    static final int MAX_LABEL = 200;
+
+    /**
+     * What a button whose accessibility label in [attributes] is the button's is left out as under
+     * [switches], or null when it stays: Add friend with the Add friend switch (the label shows only
+     * while a request can go out, so Friends, Requested and Respond stay), Follow with the Follow
+     * switch. The label, or its part after the last comma, which on a Page follows the Page's name,
+     * must be the whole button's, so a label that only mentions one stays, and so does Following.
+     */
+    @Nullable
+    static String reasonForLabel(@Nullable SparseArray<?> attributes, int switches) {
+        Object value = attributes == null ? null : attributes.get(HOST_LABEL);
+        if (!(value instanceof String) || ((String) value).length() > MAX_LABEL) return null;
+        String label = ((String) value).toLowerCase(Locale.ROOT);
+        label = label.substring(label.lastIndexOf(',') + 1).trim();
+        if (ADD_FRIEND_LABEL.equals(label)) return reasonFor(FRIEND_TYPE, CAN_REQUEST, switches);
+        if (FOLLOW_LABEL.equals(label)) return reasonFor(FOLLOW_TYPE, null, switches);
+        return null;
+    }
+
+    /** What {@link #knownExtensionsKey} holds until {@link #viewExtensionsKey} is first asked. */
+    private static final int KEY_UNREAD = Integer.MIN_VALUE;
+
+    private static volatile int knownExtensionsKey = KEY_UNREAD;
+
+    /**
+     * The attribute key every Bloks node keeps its view extensions under: the list the node class
+     * reads right before "Trying to apply View attributes to a Drawable Node is not yet supported"
+     * and binds to the drawn view, an accessibility extension among them (0x85 on 589 and 591).
+     * Filled in by the patch; -1 when it isn't, and then no node is read for one.
+     */
+    static int viewExtensionsKey() {
+        return -1;
+    }
+
+    /** {@link #viewExtensionsKey}, asked once. */
+    private static int extensionsKey() {
+        int key = knownExtensionsKey;
+        if (key == KEY_UNREAD) {
+            key = viewExtensionsKey();
+            knownExtensionsKey = key;
+        }
+        return key;
+    }
+
+    /** Uses [key] as the view extensions key instead of the patch's, until {@link #forgetForTests}. */
+    static void useViewExtensionsKeyForTests(int key) {
+        knownExtensionsKey = key;
+    }
+
+    /** How many levels below a node {@link #heldButton} looks, each through a node holding one other node. */
+    static final int HOLDER_DEPTH = 3;
+
+    /** How many entries of one list {@link #heldButton} reads. */
+    static final int HOLDER_ENTRIES = 64;
+
+    /**
+     * The attributes of the accessibility extension of a button a switch hides, held among the view
+     * extensions of [attributes]' node, or of the one node below it, down to {@link #HOLDER_DEPTH}
+     * levels, each level reached through a node that holds no other node outside its view
+     * extensions (#778). [level] gets how many levels below the extension sat. A person's Add friend
+     * in 591's search results is a node holding that extension under two wrappers of one child
+     * each, so the outermost wrapper goes with everything in it, and the row beside it, which holds
+     * the name column too, stays. The extension needs the {@code button} role and the button's
+     * label, by {@link #reasonForLabel}. Null when there's none, or when the patch didn't read the
+     * key.
+     */
+    @Nullable
+    static SparseArray<?> heldButton(@Nullable SparseArray<?> attributes, int switches, int[] level)
+            throws IllegalAccessException {
+        int key = extensionsKey();
+        if (key < 0) return null;
+        for (int depth = 0; attributes != null; depth++) {
+            SparseArray<?> extension = buttonExtensionIn(attributes.get(key), switches);
+            if (extension != null) {
+                level[0] = depth;
+                return extension;
+            }
+            if (depth == HOLDER_DEPTH) return null;
+            attributes = attributesOf(onlyNodeBelow(attributes, key));
+        }
+        return null;
+    }
+
+    /** The attributes of the first extension in [extensions], a list or one node, that is a hidden button's. */
+    @Nullable
+    private static SparseArray<?> buttonExtensionIn(@Nullable Object extensions, int switches)
+            throws IllegalAccessException {
+        if (extensions instanceof List) {
+            List<?> items = (List<?>) extensions;
+            for (int at = 0, count = Math.min(items.size(), HOLDER_ENTRIES); at < count; at++) {
+                SparseArray<?> extension = buttonExtensionIn(items.get(at), switches);
+                if (extension != null) return extension;
+            }
+            return null;
+        }
+        SparseArray<?> extension = attributesOf(extensions);
+        if (extension == null || !holdsTheButtonRole(extension)) return null;
+        return reasonForLabel(extension, switches) == null ? null : extension;
+    }
+
+    /**
+     * The one node [attributes] hold outside the view extensions under [skip], alone or in a list,
+     * or null when they hold none, more than one, or a list too long to read.
+     */
+    @Nullable
+    private static Object onlyNodeBelow(SparseArray<?> attributes, int skip) {
+        Object only = null;
+        for (int index = 0, size = attributes.size(); index < size; index++) {
+            if (attributes.keyAt(index) == skip) continue;
+            Object value = attributes.valueAt(index);
+            if (value instanceof List) {
+                List<?> items = (List<?>) value;
+                if (items.size() > HOLDER_ENTRIES) return null;
+                for (int at = 0, count = items.size(); at < count; at++) {
+                    Object item = items.get(at);
+                    if (!BloksFacts.isNode(item)) continue;
+                    if (only != null) return null;
+                    only = item;
+                }
+            } else if (BloksFacts.isNode(value)) {
+                if (only != null) return null;
+                only = value;
+            }
+        }
+        return only;
+    }
+
+    /** How many nodes left out for the extension they hold {@link #noteHolder} logs with every attribute. */
+    static final int LABELLED_LOGGED = 6;
+
+    /** How much of each string attribute {@link #labelledLine} shows. */
+    static final int LABELLED_EXCERPT = 60;
+
+    private static final AtomicInteger LABELLED_SEEN = new AtomicInteger();
+
+    /**
+     * With Debug logging on, the first {@link #LABELLED_LOGGED} nodes left out for a button's
+     * accessibility extension are logged with each attribute's key and what it holds, theirs and
+     * the extension's, and how far below them it sat, so a report shows which node went and a key
+     * that names the button in every language (#778).
+     */
+    private static void noteHolder(Object node, @Nullable SparseArray<?> attributes, SparseArray<?> extension,
+            int level, String reason) {
+        if (!BaseSettings.DEBUG.get() || LABELLED_SEEN.getAndIncrement() >= LABELLED_LOGGED) return;
+        String line = labelledLine(node.getClass().getName(), attributes) + "; its button's extension "
+                + (level == 0 ? "is its own" : level + " level(s) below") + ", " + labelledLine("extension", extension);
+        Logger.printDebug(() -> "Profile buttons: left a button out by its label (" + reason + "), " + line);
+    }
+
+    /** What {@link #noteHolder} logs for a node of class [type] with [attributes]. */
+    static String labelledLine(String type, @Nullable SparseArray<?> attributes) {
+        StringBuilder line = new StringBuilder(type).append(':');
+        if (attributes == null) return line.append(" no attributes").toString();
+        for (int index = 0, size = attributes.size(); index < size; index++) {
+            Object value = attributes.valueAt(index);
+            line.append(" 0x").append(Integer.toHexString(attributes.keyAt(index))).append('=');
+            if (value instanceof String) {
+                String text = (String) value;
+                line.append('"').append(text.length() > LABELLED_EXCERPT ? text.substring(0, LABELLED_EXCERPT) + "..." : text).append('"');
+            } else if (value instanceof List) {
+                line.append("list of ").append(((List<?>) value).size());
+            } else {
+                line.append(value == null ? "null" : value.getClass().getName());
+            }
+            if (index < size - 1) line.append(',');
+        }
+        return line.toString();
+    }
+
+    /** How many nodes no rule reads that name a button {@link #noteUnread} logs, each once. */
+    static final int UNREAD_LOGGED = 24;
+
+    /** How much of an attribute {@link #noteUnread} logs. */
+    static final int UNREAD_EXCERPT = 120;
+
+    /** What a node's own string attribute holds when it may be a friend or follow button (#778). */
+    static final Pattern BUTTON_WORDS = Pattern.compile(
+            "(?i)^\\s*(add friend|follow|following)\\s*$|add_friend|friend_request|can_request|can_subscribe|subscribe_status");
+
+    /** The lines {@link #noteUnread} logged. */
+    private static final Set<String> UNREAD = Collections.synchronizedSet(new HashSet<>());
+
+    /**
+     * With Debug logging on, names a node that no rule here reads but whose own string attributes
+     * look like a friend or follow button: its class, the attribute's key and what it holds, once
+     * each and only the first {@link #UNREAD_LOGGED}. People in search results on 591 keep Add friend
+     * and Follow with no line from any rule (#778), so a device run shows what those buttons hold.
+     */
+    static void noteUnread(Object node) throws IllegalAccessException {
+        if (UNREAD.size() >= UNREAD_LOGGED || !Utils.settingsReady() || !BaseSettings.DEBUG.get()) return;
+        String line = unreadLine(node.getClass().getName(), attributesOf(node));
+        if (line != null && UNREAD.size() < UNREAD_LOGGED && UNREAD.add(line)) {
+            Logger.printDebug(() -> "Profile buttons: a node no rule reads holds " + line);
+        }
+    }
+
+    /** What an attribute's name holds when its tree may be a friend or follow button's (#778). */
+    static final Pattern BUTTON_NAMES = Pattern.compile("(?i)friend|follow|subscri");
+
+    /**
+     * With Debug logging on, names a GraphQL attribute whose name looks like a friend or follow
+     * button's but whose tree holds no profile action this class reads: the name and what the tree
+     * says it is, once each, sharing {@link #UNREAD_LOGGED} with {@link #noteUnread}. If search
+     * results on 591 hand their buttons over this way (#778), a device run shows under which names.
+     */
+    static void noteUnreadAttribute(String name, @Nullable Object tree) {
+        if (UNREAD.size() >= UNREAD_LOGGED || !BaseSettings.DEBUG.get() || !BUTTON_NAMES.matcher(name).find()) return;
+        String line = "attribute " + name + " (" + typeOf(tree) + ")";
+        if (UNREAD.add(line)) Logger.printDebug(() -> "Profile buttons: an attribute no rule reads is " + line);
+    }
+
+    /** A tree's GraphQL type name when it tells one, else its class's name, or "none". */
+    static String typeOf(@Nullable Object tree) {
+        if (tree == null) return "none";
+        try {
+            Object type = tree.getClass().getMethod("getTypeName").invoke(tree);
+            if (type instanceof String && !((String) type).isEmpty()) return (String) type;
+        } catch (ReflectiveOperationException notATree) {
+            // Not a tree that names its type: its class says what it is.
+        }
+        return tree.getClass().getName();
+    }
+
+    /** What {@link #noteUnread} logs for a node of class [type] with [attributes], or null when none look like a button. */
+    @Nullable
+    static String unreadLine(String type, @Nullable SparseArray<?> attributes) {
+        if (attributes == null) return null;
+        for (int index = 0, size = attributes.size(); index < size; index++) {
+            Object value = attributes.valueAt(index);
+            if (!(value instanceof String)) continue;
+            String text = (String) value;
+            Matcher matcher = BUTTON_WORDS.matcher(text);
+            if (!matcher.find()) continue;
+            int from = Math.max(0, matcher.start() - UNREAD_EXCERPT / 2);
+            String excerpt = text.substring(from, Math.min(text.length(), from + UNREAD_EXCERPT));
+            return "key " + attributes.keyAt(index) + " \"" + excerpt + "\" (" + type + ", " + size + " attributes)";
+        }
+        return null;
     }
 
     /**
@@ -485,5 +822,10 @@ public final class ProfileButtons {
         IMPRESSIONS.clear();
         ITEMS_SEEN.set(0);
         GENERATION.set(0);
+        searchLogged = false;
+        UNREAD.clear();
+        LABELLED_SEEN.set(0);
+        knownExtensionsKey = KEY_UNREAD;
+        TemplateButtons.forgetForTests();
     }
 }

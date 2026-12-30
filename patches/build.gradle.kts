@@ -1121,7 +1121,7 @@ dependencies {
     // exact version at run time; this puts it on the test compile classpath as well.
     testImplementation("com.android.tools.build:apksig:9.1.1")
     // Reads the resource tables of the fixtures, for the Material You theme's colour table. This is
-    // the module and commit the patcher brings at run time (2.9.1 pins 07bc67108b, 2.9.0 back to 2.7.0 pinned e016e76dcc, 2.6.0
+    // the module and commit the patcher brings at run time (2.9.2 and 2.9.1 pin 07bc67108b, 2.9.0 back to 2.7.0 pinned e016e76dcc, 2.6.0
     // 6435903152, 2.5.0 and 2.4.0 50418a07a8, 2.3.0 675bed2de3, 2.1.0 and 2.2.0 4695b583ef); it puts that copy on the test
     // compile classpath as well. Gradle keeps whichever of two commits sorts higher, so a stale pin
     // here can silently replace the patcher's: 675bed2de3 sorts above 50418a07a8, and left here it put
@@ -1135,7 +1135,7 @@ dependencies {
 
 // The patch tests run in two parts. fixtureTest takes the ones that read the Facebook fixtures,
 // known by their source calling Fixtures or FixtureDex, the two helpers that open the fixture
-// folder, and :patches:test runs the rest once fixtureTest is done. :patches:test runs without
+// folder, and :patches:test runs the rest, with fixtureTest after it. :patches:test runs without
 // HUSHFACEBOOK_FIXTURE_DIR and without the fixtures among its inputs, so a fixture change reruns
 // only fixtureTest, a run with -x :patches:fixtureTest is the quick pass scripts/pre-push.ps1 makes
 // first, and a fixture reader that slipped into :patches:test skips there, which
@@ -1222,7 +1222,7 @@ val fixtureTest = tasks.register<Test>("fixtureTest") {
 }
 
 // Both partitions' results, against every patch test class there is. It finalizes :patches:test,
-// which runs after fixtureTest, and a finalizer also runs when a task is UP-TO-DATE or comes from
+// as fixtureTest does, and runs after both. A finalizer also runs when a task is UP-TO-DATE or comes from
 // the cache. fixtureTest run on its own is part of a run, and nothing here checks it.
 val verifyPatchTestSelection = tasks.register("verifyPatchTestSelection") {
     group = "verification"
@@ -1320,8 +1320,9 @@ tasks.withType<Test>().matching { it.name == "test" || it.name == "fixtureTest" 
 
 tasks {
     test {
-        dependsOn(fixtureTest)
-        finalizedBy(verifyPatchTestSelection)
+        // Finalizers, so :patches:test still runs both parts. As a dependency, one failing fixture test
+        // kept this task from starting, and its classes went missing from the run without a word.
+        finalizedBy(fixtureTest, verifyPatchTestSelection)
         exclude(fixtureTestPatterns)
         environment.remove("HUSHFACEBOOK_FIXTURE_DIR")
         // A --tests selection may belong to fixtureTest alone. The finalizer checks both result
